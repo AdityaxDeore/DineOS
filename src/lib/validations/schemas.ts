@@ -1,0 +1,267 @@
+import { z } from 'zod';
+
+export const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const registerRestaurantSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+  restaurantName: z.string().trim().min(2, 'Restaurant name must be at least 2 characters').max(120),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Slug must be at least 3 characters')
+    .max(60)
+    .regex(slugRegex, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+  address: z.string().trim().min(5, 'Address is required').max(300),
+  phone: z.string().trim().min(7, 'Valid phone number is required').max(25),
+  email: z.string().trim().email('Invalid email').optional().or(z.literal('')),
+  currency: z.string().trim().min(3).max(6).default('INR'),
+  timezone: z.string().trim().min(2).max(64).default('Asia/Kolkata'),
+  restaurantType: z.enum(['DINE_IN', 'CAFE', 'QSR', 'BAR', 'FINE_DINING', 'CLOUD_KITCHEN']).default('DINE_IN'),
+  taxRatePercent: z.coerce.number().min(0).max(50).default(5),
+  serviceChargePercent: z.coerce.number().min(0).max(30).default(0),
+});
+
+export const restaurantSettingsSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  address: z.string().trim().min(5).max(300),
+  phone: z.string().trim().min(7).max(25),
+  email: z.string().trim().email().nullable().optional().or(z.literal('')),
+  logoUrl: z.string().url().nullable().optional().or(z.literal('')),
+  coverImageUrl: z.string().url().nullable().optional().or(z.literal('')),
+  currency: z.string().trim().min(3).max(6),
+  timezone: z.string().trim().min(2).max(64),
+  restaurantType: z.string().trim().min(2).max(40),
+  openingHours: z.record(z.string(), z.string()),
+  taxConfig: z.object({
+    taxRatePercent: z.coerce.number().min(0).max(50),
+    serviceChargePercent: z.coerce.number().min(0).max(30),
+    gstin: z.string().trim().max(20).nullable().optional().or(z.literal('')),
+    legalName: z.string().trim().max(150).nullable().optional().or(z.literal('')),
+    cgstPercent: z.coerce.number().min(0).max(25).optional(),
+    sgstPercent: z.coerce.number().min(0).max(25).optional(),
+    pricesIncludeTax: z.boolean().optional(),
+  }),
+  paymentConfig: z.object({
+    allowCash: z.boolean(),
+    allowOnline: z.boolean(),
+    upiId: z.string().trim().max(100).nullable().optional().or(z.literal('')),
+    razorpayKeyId: z.string().trim().max(80).nullable().optional().or(z.literal('')),
+    razorpayKeySecret: z.string().trim().max(120).optional(),
+  }),
+  orderingPreferences: z.object({
+    autoAcceptOrders: z.boolean(),
+    allowGuestOrders: z.boolean(),
+    enableGames: z.boolean(),
+    autoOutOfStockOnZeroInventory: z.boolean(),
+    overdueThresholdMinutes: z.coerce.number().int().min(3).max(120),
+  }),
+});
+
+export const staffInviteSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Full name is required').max(120),
+    email: z.string().trim().email('Valid email required').optional().or(z.literal('')),
+    phone: z.string().trim().min(7).max(25).optional().or(z.literal('')),
+    role: z.enum(['OWNER', 'MANAGER', 'WAITER', 'KITCHEN']),
+    department: z.string().trim().max(80).optional().or(z.literal('')),
+    assignedSection: z.string().trim().max(80).optional().or(z.literal('')),
+    permissions: z.array(z.string()).default([]),
+  })
+  .refine((data) => Boolean(data.email || data.phone), {
+    message: 'Either email or phone number is required',
+  });
+
+export const staffUpdateSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  role: z.enum(['OWNER', 'MANAGER', 'WAITER', 'KITCHEN']).optional(),
+  department: z.string().trim().max(80).nullable().optional(),
+  assignedSection: z.string().trim().max(80).nullable().optional(),
+  permissions: z.array(z.string()).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'REVOKED']).optional(),
+});
+
+export const setStaffPinSchema = z.object({
+  pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 numeric digits'),
+});
+
+export const pinLoginSchema = z.object({
+  restaurantSlug: z.string().trim().min(2).max(60),
+  memberId: z.string().uuid('Valid staff selection required'),
+  pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits'),
+  deviceId: z.string().trim().min(4).max(120).default('shared-terminal'),
+});
+
+export const createTableSchema = z.object({
+  tableNumber: z.string().trim().min(1, 'Table number is required').max(24),
+  section: z.string().trim().max(60).default('Main'),
+  capacity: z.coerce.number().int().min(1).max(40).default(4),
+});
+
+export const updateTableSchema = z.object({
+  tableNumber: z.string().trim().min(1).max(24).optional(),
+  section: z.string().trim().max(60).optional(),
+  capacity: z.coerce.number().int().min(1).max(40).optional(),
+  isActive: z.boolean().optional(),
+  assignedWaiterId: z.string().uuid().nullable().optional(),
+});
+
+export const placeOrderItemSchema = z.object({
+  menuItemId: z.string().uuid('Valid menu item required'),
+  quantity: z.coerce.number().int().min(1).max(50),
+  customizationIds: z.array(z.string().uuid()).default([]),
+  specialInstructions: z.string().trim().max(250).optional(),
+});
+
+export const placeOrderSchema = z.object({
+  items: z.array(placeOrderItemSchema).min(1, 'Cart cannot be empty').max(50),
+  specialInstructions: z.string().trim().max(500).optional(),
+  paymentMethod: z.enum(['CASH', 'UPI']).default('CASH'),
+});
+
+export const updateOrderStatusSchema = z.object({
+  status: z.enum(['ACCEPTED', 'PREPARING', 'READY', 'SERVED', 'COMPLETED', 'CANCELLED']),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const confirmCashPaymentSchema = z.object({
+  collectedAmountPaise: z.coerce.number().int().positive().optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const customerRequestSchema = z.object({
+  type: z.enum(['CALL_WAITER', 'BILL_REQUEST']),
+  note: z.string().trim().max(240).optional(),
+});
+
+export const alertActionSchema = z.object({
+  action: z.enum(['ACKNOWLEDGE', 'RESOLVE']),
+});
+
+export const customerProfileUpdateSchema = z.object({
+  fullName: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  phone: z.string().trim().min(7).max(25).optional().or(z.literal('')),
+});
+
+export const menuCategorySchema = z.object({
+  name: z.string().trim().min(2, 'Category name is required').max(80),
+  description: z.string().trim().max(240).optional().or(z.literal('')),
+  displayOrder: z.coerce.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const reorderCategoriesSchema = z.object({
+  orderedIds: z.array(z.string().uuid()).min(1),
+});
+
+export const menuCustomizationInputSchema = z.object({
+  groupName: z.string().trim().min(1).max(60),
+  optionType: z.enum(['VARIANT', 'ADDON']),
+  name: z.string().trim().min(1).max(80),
+  priceDeltaPaise: z.coerce.number().int(),
+  isRequired: z.boolean().default(false),
+  maxSelections: z.coerce.number().int().min(1).max(20).default(1),
+  isAvailable: z.boolean().default(true),
+  displayOrder: z.coerce.number().int().min(0).default(0),
+});
+
+export const menuItemSchema = z.object({
+  categoryId: z.string().uuid('Valid category required'),
+  name: z.string().trim().min(2, 'Dish name is required').max(120),
+  description: z.string().trim().max(500).optional().or(z.literal('')),
+  pricePaise: z.coerce.number().int().min(0, 'Price must be non-negative'),
+  imageUrl: z.string().trim().url('Valid image URL required').optional().or(z.literal('')),
+  dietaryType: z.enum(['VEG', 'NON_VEG', 'EGG', 'VEGAN']).default('VEG'),
+  prepTimeMinutes: z.coerce.number().int().min(0).max(240).default(15),
+  isAvailable: z.boolean().default(true),
+  isPopular: z.boolean().default(false),
+  isRecommended: z.boolean().default(false),
+  customizations: z.array(menuCustomizationInputSchema).optional(),
+});
+
+export const createBillSplitSchema = z.object({
+  splitType: z.enum(['EQUAL', 'ITEM_BASED', 'CUSTOM']),
+  participants: z
+    .array(
+      z.object({
+        participantName: z.string().trim().min(1, 'Participant name required').max(80),
+        amountDuePaise: z.coerce.number().int().positive().optional(),
+        items: z
+          .array(
+            z.object({
+              orderItemId: z.string().uuid(),
+              quantityAllocated: z.coerce.number().positive(),
+            })
+          )
+          .optional(),
+      })
+    )
+    .min(2, 'At least 2 participants required to split a bill')
+    .max(20),
+});
+
+export const createRazorpayOrderSchema = z.object({
+  orderId: z.string().uuid('Valid order ID required'),
+  splitParticipantId: z.string().uuid().optional(),
+});
+
+export const verifyRazorpayPaymentSchema = z.object({
+  razorpayOrderId: z.string().min(4),
+  razorpayPaymentId: z.string().min(4),
+  razorpaySignature: z.string().min(16),
+});
+
+export const refundPaymentSchema = z.object({
+  amountPaise: z.coerce.number().int().positive('Refund amount must be positive'),
+  reason: z.string().trim().min(3, 'Refund reason required').max(300),
+});
+
+export const createIngredientSchema = z.object({
+  name: z.string().trim().min(2, 'Ingredient name is required').max(100),
+  sku: z.string().trim().max(40).optional().or(z.literal('')),
+  unit: z.string().trim().min(1, 'Unit is required').max(20),
+  costPerUnitPaise: z.coerce.number().int().min(0).default(0),
+  supplier: z.string().trim().max(120).optional().or(z.literal('')),
+  initialQuantity: z.coerce.number().min(0).default(0),
+  lowStockThreshold: z.coerce.number().min(0).default(0),
+});
+
+export const adjustStockSchema = z.object({
+  movementType: z.enum(['RESTOCK', 'ADJUSTMENT', 'WASTAGE']),
+  quantityDelta: z.coerce.number(),
+  lowStockThreshold: z.coerce.number().min(0).optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const upsertRecipeSchema = z.object({
+  menuItemId: z.string().uuid('Valid menu item required'),
+  instructions: z.string().trim().max(1000).optional().or(z.literal('')),
+  ingredients: z.array(
+    z.object({
+      ingredientId: z.string().uuid(),
+      quantityRequired: z.coerce.number().positive('Quantity must be greater than zero'),
+    })
+  ),
+});
+
+export const submitFeedbackSchema = z.object({
+  orderId: z.string().uuid('Valid order ID required'),
+  overallRating: z.coerce.number().int().min(1).max(5),
+  foodRating: z.coerce.number().int().min(1).max(5),
+  serviceRating: z.coerce.number().int().min(1).max(5),
+  waitTimeRating: z.coerce.number().int().min(1).max(5),
+  review: z.string().trim().max(1000).optional().or(z.literal('')),
+  isComplaint: z.boolean().default(false),
+});
+
+export const createGameSchema = z.object({
+  gameType: z.enum(['TIC_TAC_TOE', 'TRIVIA', 'ROCK_PAPER_SCISSORS', 'CONNECT_FOUR']),
+  mode: z.enum(['SAME_TABLE', 'CROSS_TABLE']).default('SAME_TABLE'),
+  invitedTableId: z.string().uuid().optional(),
+  displayName: z.string().trim().min(1).max(40).optional(),
+});
+
+export const respondGameSchema = z.object({
+  action: z.enum(['ACCEPT', 'DECLINE']),
+  displayName: z.string().trim().min(1).max(40).optional(),
+});
