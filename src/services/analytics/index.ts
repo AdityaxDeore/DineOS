@@ -1,0 +1,171 @@
+import 'server-only';
+import { requireSupabaseDb, throwSupabaseError, unwrapList } from '@/lib/db';
+import { mapOrder, mapOrderItem, mapPayment } from '@/lib/supabase/mappers';
+import { aggregateRestaurantAnalytics } from '@/services/analytics/logic';
+import type {
+  DbInventoryRow,
+  DbMenuCategoryRow,
+  DbMenuItemRow,
+  DbOrderItemRow,
+  DbOrderRow,
+  DbPaymentRow,
+} from '@/types/database';
+
+export async function getRestaurantAnalytics(
+  restaurantId: string,
+  range: { from: Date; to: Date }
+) {
+  const db = requireSupabaseDb();
+  const fromIso = range.from.toISOString();
+  const toIso = range.to.toISOString();
+
+  const [orderRowsRaw, paymentRowsRaw, inventoryRows, feedbackRows] = await Promise.all([
+    unwrapList(
+      await db
+        .from('orders')
+        .select('*')
+        .eq('restaurant_id', restaurantId)
+        .gte('created_at', fromIso)
+        .lte('created_at', toIso)
+        .returns<DbOrderRow[]>(),
+      'analyticsOrders'
+    ),
+    unwrapList(
+      await db
+        .from('payments')
+        .select('*')
+        .eq('restaurant_id', restaurantId)
+        .gte('created_at', fromIso)
+        .lte('created_at', toIso)
+        .returns<DbPaymentRow[]>(),
+      'analyticsPayments'
+    ),
+    unwrapList(
+      await db
+        .from('inventory')
+        .select('current_quantity, low_stock_threshold')
+        .eq('restaurant_id', restaurantId)
+        .returns<Array<Pick<DbInventoryRow, 'current_quantity' | 'low_stock_threshold'>>>(),
+      'analyticsInventory'
+    ),
+    unwrapList(
+      await db
+        .from('feedback')
+        .select('overall_rating')
+        .eq('restaurant_id', restaurantId)
+        .gte('created_at', fromIso)
+        .lte('created_at', toIso)
+        .returns<Array<{ overall_rating: number }>>(),
+      'analyticsFeedback'
+    ),
+  ]);
+
+  const orderRows = orderRowsRaw.map(mapOrder);
+  const paymentRows = paymentRowsRaw.map(mapPayment);
+  const lowStockCount = inventoryRows.filter(
+    (r) => Number(r.current_quantity) <= Number(r.low_stock_threshold)
+  ).length;
+
+  const orderIds = orderRows.map((o) => o.id);
+  const itemRowsRaw =
+    orderIds.length > 0
+      ? unwrapList(
+          await db
+            .from('order_items')
+            .select('*')
+            .in('order_id', orderIds)
+            .returns<DbOrderItemRow[]>(),
+          'analyticsOrderItems'
+        )
+      : [];
+
+  const menuItemIds = Array.from(
+    new Set(itemRowsRaw.map((i) => i.menu_item_id).filter((id): id is string => Boolean(id)))
+  );
+  const menuRows =
+    menuItemIds.length > 0
+      ? unwrapList(
+          await db
+            .from('menu_items')
+            .select('id, category_id')
+            .in('id', menuItemIds)
+            .returns<Array<Pick<DbMenuItemRow, 'id' | 'category_id'>>>(),
+          'analyticsMenuItems'
+        )
+      : [];
+
+  const categoryIds = Array.from(new Set(menuRows.map((m) => m.category_id)));
+  const categoryRows =
+    categoryIds.length > 0
+      ? unwrapList(
+          await db
+            .from('menu_categories')
+            .select('id, name')
+            .in('id', categoryIds)
+            .returns<Array<Pick<DbMenuCategoryRow, 'id' | 'name'>>>(),
+          'analyticsCategories'
+        )
+      : [];
+
+  const catNameById = new Map(categoryRows.map((c) => [c.id, c.name]));
+  const catNameByMenuItemId = new Map(
+    menuRows.map((m) => [m.id, catNameById.get(m.category_id) ?? null])
+  );
+
+  const itemRows = itemRowsRaw.map((raw) => {
+    const it = mapOrderItem(raw);
+    return {
+      orderId: it.orderId,
+      menuItemId: it.menuItemId,
+      itemNameSnapshot: it.itemNameSnapshot,
+      categoryName: it.menuItemId ? (catNameByMenuItemId.get(it.menuItemId) ?? null) : null,
+      quantity: it.quantity,
+      totalPricePaise: it.totalPricePaise,
+    };
+  });
+
+  return aggregateRestaurantAnalytics({
+    orders: orderRows,
+    orderItems: itemRows,
+    payments: paymentRows,
+    lowStockCount,
+    feedbackRatings: feedbackRows.map((f) => Number(f.overall_rating)),
+  });
+}
+
+export async function getAdminOverviewMetrics(restaurantId: string) {
+  const db = requireSupabaseDb();
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const now = new Date();
+
+  const [todayAnalytics, activeSessionsRes, activeTablesRes] = await Promise.all([
+    getRestaurantAnalytics(restaurantId, { from: startOfDay, to: now }),
+    db
+      .from('table_sessions')
+      .select('id', { count: 'exact', head: true })
+      .eq('restaurant_id', restaurantId)
+      .eq('status', 'ACTIVE'),
+    db
+      .from('restaurant_tables')
+      .select('id', { count: 'exact', head: true })
+      .eq('restaurant_id', restaurantId)
+      .eq('is_active', true),
+  ]);
+
+  if (activeSessionsRes.error) throwSupabaseError(activeSessionsRes.error, 'overviewActiveSessions');
+  if (activeTablesRes.error) throwSupabaseError(activeTablesRes.error, 'overviewActiveTables');
+
+  return {
+    todayRevenuePaise: todayAnalytics.verifiedRevenuePaise,
+    todayOrders: todayAnalytics.totalOrders,
+    averageOrderValuePaise: todayAnalytics.averageOrderValuePaise,
+    pendingOrdersCount: todayAnalytics.pendingOrdersCount,
+    pendingPaymentsCount: todayAnalytics.pendingPaymentsCount,
+    pendingPaymentsAmountPaise: todayAnalytics.pendingPaymentsAmountPaise,
+    lowStockCount: todayAnalytics.lowStockCount,
+    averageRating: todayAnalytics.averageRating,
+    activeTablesCount: activeSessionsRes.count ?? 0,
+    totalTablesCount: activeTablesRes.count ?? 0,
+  };
+}
