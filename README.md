@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RestroOS — Multi-Tenant Restaurant Operating System
 
-## Getting Started
+RestroOS is a unified, multi-tenant Restaurant Management SaaS platform built with Next.js App Router, TypeScript strict mode, Tailwind CSS, Supabase (PostgreSQL Data API + RPCs, Auth, Realtime, Storage), and Razorpay.
 
-First, run the development server:
+## Portals & Roles
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Owner & Manager Console (`/admin`)**: Real-time revenue ledger, menu & category catalog, table & permanent QR management, staff invitations & PIN management, ingredient inventory & recipes, payments & refunds, PDF receipts, customer feedback, persistent alerts, analytics, and GST/Razorpay settings (owner-only core settings).
+- **Kitchen Display System (`/kitchen`)**: High-contrast dark display with live elapsed timers, overdue indicators, low-stock alerts banner, sound notifications, and strict `PLACED → ACCEPTED → PREPARING → READY` transitions with zero financial exposure.
+- **Waiter / Floor Staff Portal (`/staff`)**: Live table grid, prominent `CALL WAITER` / `BILL REQUEST` / `FOOD READY` / `PAYMENT ISSUE` alerts, `SERVED` confirmation, cash collection reconciliation, table transfer, and guarded session closure.
+- **Customer QR Dining App (`/r/[restaurantSlug]/table/[qrToken]` & `/customer/*`)**: Permanent table QR entry, shared group dining sessions, menu browsing with customizations, cart & checkout, live order tracking, Razorpay UPI, Equal/Item-Based/Custom bill splitting, downloadable PDF receipts, post-meal feedback, and multiplayer table mini-games.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. Configure environment variables:
+   Copy `.env.example` to `.env.local` and supply your Supabase project keys (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`), cryptographic secrets (`SESSION_SIGNING_SECRET`, `ENCRYPTION_KEY`), and optional Razorpay / Google SMTP / Upstash Redis keys. No direct PostgreSQL connection string (`DATABASE_URL`) is needed.
 
-## Learn More
+3. Apply Supabase database schema, RLS policies, and atomic RPC functions:
+   Execute these two SQL files in order inside your Supabase SQL Editor (or via `supabase db push`):
+   1. `supabase/migrations/00002_restroos_production_schema_and_rls.sql` — provisions all 32 multi-tenant tables, enums, composite & partial unique indexes, strict Row Level Security policies, Realtime publications, and Storage buckets (`receipts`, `menu-images`).
+   2. `supabase/migrations/00003_supabase_rpc_functions.sql` — provisions `SECURITY DEFINER` PostgreSQL RPC functions (locked strictly to `service_role`) for ACID multi-table transactions, atomic order numbering, inventory deduction/restoration, concurrency-safe table sessions, cash confirmation, bill splitting, and Razorpay webhook reconciliation.
 
-To learn more about Next.js, take a look at the following resources:
+4. Seed development data (`Spice Bistro` demo restaurant, tables, menu, ingredients, recipe):
+   - Either run `supabase/seed.sql` in the Supabase SQL Editor, or run:
+     ```bash
+     npm run db:seed
+     ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. Start development server:
+   ```bash
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Quality Checks & Tests
 
-## Deploy on Vercel
+- **Unit & Domain Tests (Vitest)**: `npm test`
+- **TypeScript Strict Check**: `npm run typecheck`
+- **ESLint**: `npm run lint`
+- **Production Build**: `npm run build`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for Vercel + Supabase (Mumbai `ap-south-1`) production deployment instructions.
