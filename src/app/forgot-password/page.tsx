@@ -1,0 +1,137 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Button, Card, Input } from '@/components/ui/primitives';
+import { useToast } from '@/components/ui/Toast';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+
+export default function ForgotPasswordPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [email, setEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const handleSendReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!isSupabaseConfigured()) {
+      setError('Supabase Auth is not configured.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/forgot-password`,
+      });
+      if (resetErr) {
+        setError(resetErr.message);
+        return;
+      }
+      setSent(true);
+      toast({ title: 'Reset instructions sent', kind: 'success' });
+    } catch {
+      setError('Failed to send reset email.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateErr) {
+        setError(updateErr.message);
+        return;
+      }
+      toast({ title: 'Password updated', kind: 'success' });
+      router.push('/login');
+    } catch {
+      setError('Failed to update password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f7f4ee] flex items-center justify-center px-4 py-12">
+      <Card className="w-full max-w-md p-6">
+        <h1 className="text-xl font-medium text-[#171717]">
+          {isRecoveryMode ? 'Choose a new password' : 'Reset your password'}
+        </h1>
+        <p className="mt-1 text-xs text-[#525252]">
+          {isRecoveryMode
+            ? 'Enter a strong new password for your RestroOS account.'
+            : 'Enter your account email and we will send a password recovery link.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        {isRecoveryMode ? (
+          <form onSubmit={handleUpdatePassword} className="mt-5 space-y-4">
+            <Input
+              label="New password"
+              type="password"
+              minLength={8}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <Button type="submit" loading={busy} className="w-full">
+              Update password
+            </Button>
+          </form>
+        ) : sent ? (
+          <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
+            Recovery email sent to {email}. Check your inbox and follow the link.
+          </div>
+        ) : (
+          <form onSubmit={handleSendReset} className="mt-5 space-y-4">
+            <Input
+              label="Account email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@restaurant.com"
+            />
+            <Button type="submit" loading={busy} className="w-full">
+              Send recovery link
+            </Button>
+          </form>
+        )}
+
+        <div className="mt-6 text-center text-xs text-[#525252]">
+          <Link href="/login" className="text-[#c2410c] hover:underline">
+            Back to sign in
+          </Link>
+        </div>
+      </Card>
+    </div>
+  );
+}

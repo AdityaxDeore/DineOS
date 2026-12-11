@@ -1,0 +1,325 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Badge, Button, Card, Input, Select, Spinner } from '@/components/ui/primitives';
+import { useToast } from '@/components/ui/Toast';
+
+interface RestaurantSettingsPayload {
+  id: string;
+  name: string;
+  slug: string;
+  address: string;
+  phone: string;
+  email: string | null;
+  logoUrl: string | null;
+  coverImageUrl: string | null;
+  currency: string;
+  timezone: string;
+  restaurantType: string;
+  openingHours: Record<string, string>;
+  taxConfig: {
+    taxRatePercent: number;
+    serviceChargePercent: number;
+    gstin?: string | null;
+    legalName?: string | null;
+    cgstPercent?: number;
+    sgstPercent?: number;
+    pricesIncludeTax?: boolean;
+  };
+  paymentConfig: {
+    allowCash: boolean;
+    allowOnline: boolean;
+    upiId?: string | null;
+    razorpayKeyId?: string | null;
+    razorpayKeySecretEncrypted?: string | null;
+  };
+  orderingPreferences: {
+    autoAcceptOrders: boolean;
+    allowGuestOrders: boolean;
+    enableGames: boolean;
+    autoOutOfStockOnZeroInventory: boolean;
+    overdueThresholdMinutes: number;
+  };
+}
+
+export default function AdminSettingsPage() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
+  const [form, setForm] = useState<RestaurantSettingsPayload | null>(null);
+  const [razorpaySecretInput, setRazorpaySecretInput] = useState('');
+
+  useEffect(() => {
+    fetch('/api/restaurants/settings')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.restaurant) {
+          setForm(json.restaurant);
+          setCanEdit(Boolean(json.canEditCoreSettings));
+          setSmtpConfigured(Boolean(json.smtpConfigured));
+        }
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <Spinner label="Loading restaurant settings..." />;
+  if (!form) return <Card className="p-6 text-sm text-[#525252]">Could not load settings.</Card>;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/restaurants/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          address: form.address,
+          phone: form.phone,
+          email: form.email || '',
+          logoUrl: form.logoUrl || '',
+          coverImageUrl: form.coverImageUrl || '',
+          currency: form.currency,
+          timezone: form.timezone,
+          restaurantType: form.restaurantType,
+          openingHours: form.openingHours,
+          taxConfig: form.taxConfig,
+          paymentConfig: {
+            allowCash: form.paymentConfig.allowCash,
+            allowOnline: form.paymentConfig.allowOnline,
+            upiId: form.paymentConfig.upiId || '',
+            razorpayKeyId: form.paymentConfig.razorpayKeyId || '',
+            razorpayKeySecret: razorpaySecretInput.trim() || undefined,
+          },
+          orderingPreferences: form.orderingPreferences,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast({ title: json.error || 'Failed to save settings', kind: 'error' });
+        return;
+      }
+      setRazorpaySecretInput('');
+      toast({ title: 'Settings saved', kind: 'success' });
+    } catch {
+      toast({ title: 'Network error saving settings', kind: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-medium text-[#171717]">Restaurant settings</h1>
+          <p className="text-sm text-[#525252]">
+            Core profile, GST invoice compliance, Razorpay payments, and dining preferences
+          </p>
+        </div>
+        <Badge tone={smtpConfigured ? 'green' : 'amber'}>
+          {smtpConfigured ? 'Google SMTP configured' : 'Google SMTP not configured'}
+        </Badge>
+      </div>
+
+      {!canEdit && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          Only restaurant owners can modify core settings, tax rates, and payment credentials.
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-6">
+        <Card className="p-6 space-y-4">
+          <h2 className="text-base font-medium text-[#171717]">General profile</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Restaurant name"
+              disabled={!canEdit}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+            <Input label="Public slug" disabled value={`/${form.slug}`} />
+          </div>
+          <Input
+            label="Address"
+            disabled={!canEdit}
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label="Phone"
+              disabled={!canEdit}
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+            <Input
+              label="Email"
+              type="email"
+              disabled={!canEdit}
+              value={form.email || ''}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <Select
+              label="Currency"
+              disabled={!canEdit}
+              value={form.currency}
+              onChange={(e) => setForm({ ...form, currency: e.target.value })}
+            >
+              <option value="INR">INR</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </Select>
+          </div>
+        </Card>
+
+        <Card className="p-6 space-y-4">
+          <h2 className="text-base font-medium text-[#171717]">Tax & GST invoice configuration</h2>
+          <p className="text-xs text-[#525252]">
+            Documents are labeled as GST Tax Invoices only when both Legal Name and GSTIN are provided.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Legal entity name"
+              disabled={!canEdit}
+              value={form.taxConfig.legalName || ''}
+              onChange={(e) =>
+                setForm({ ...form, taxConfig: { ...form.taxConfig, legalName: e.target.value } })
+              }
+              placeholder="Spice Bistro Hospitality Pvt Ltd"
+            />
+            <Input
+              label="GSTIN"
+              disabled={!canEdit}
+              value={form.taxConfig.gstin || ''}
+              onChange={(e) =>
+                setForm({ ...form, taxConfig: { ...form.taxConfig, gstin: e.target.value.toUpperCase() } })
+              }
+              placeholder="29ABCDE1234F1Z5"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Tax rate (%)"
+              type="number"
+              step="0.5"
+              disabled={!canEdit}
+              value={form.taxConfig.taxRatePercent}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  taxConfig: { ...form.taxConfig, taxRatePercent: Number(e.target.value) },
+                })
+              }
+            />
+            <Input
+              label="Service charge (%)"
+              type="number"
+              step="0.5"
+              disabled={!canEdit}
+              value={form.taxConfig.serviceChargePercent}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  taxConfig: { ...form.taxConfig, serviceChargePercent: Number(e.target.value) },
+                })
+              }
+            />
+          </div>
+        </Card>
+
+        <Card className="p-6 space-y-4">
+          <h2 className="text-base font-medium text-[#171717]">Payment & ordering preferences</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Razorpay Key ID (optional tenant override)"
+              disabled={!canEdit}
+              value={form.paymentConfig.razorpayKeyId || ''}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  paymentConfig: { ...form.paymentConfig, razorpayKeyId: e.target.value },
+                })
+              }
+              placeholder="rzp_test_..."
+            />
+            <Input
+              label="Razorpay Key Secret (leave blank to keep existing)"
+              type="password"
+              disabled={!canEdit}
+              value={razorpaySecretInput}
+              onChange={(e) => setRazorpaySecretInput(e.target.value)}
+              placeholder={
+                form.paymentConfig.razorpayKeySecretEncrypted ? 'Configured (encrypted)' : 'Enter secret'
+              }
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 pt-2">
+            {[
+              {
+                key: 'allowCash',
+                label: 'Allow cash payments at table',
+                checked: form.paymentConfig.allowCash,
+                onChange: (v: boolean) =>
+                  setForm({ ...form, paymentConfig: { ...form.paymentConfig, allowCash: v } }),
+              },
+              {
+                key: 'allowOnline',
+                label: 'Allow Razorpay UPI / online payments',
+                checked: form.paymentConfig.allowOnline,
+                onChange: (v: boolean) =>
+                  setForm({ ...form, paymentConfig: { ...form.paymentConfig, allowOnline: v } }),
+              },
+              {
+                key: 'allowGuestOrders',
+                label: 'Allow guest QR ordering without login',
+                checked: form.orderingPreferences.allowGuestOrders,
+                onChange: (v: boolean) =>
+                  setForm({
+                    ...form,
+                    orderingPreferences: { ...form.orderingPreferences, allowGuestOrders: v },
+                  }),
+              },
+              {
+                key: 'enableGames',
+                label: 'Enable table mini-games for diners',
+                checked: form.orderingPreferences.enableGames,
+                onChange: (v: boolean) =>
+                  setForm({
+                    ...form,
+                    orderingPreferences: { ...form.orderingPreferences, enableGames: v },
+                  }),
+              },
+            ].map((toggle) => (
+              <label
+                key={toggle.key}
+                className="flex items-center justify-between rounded-lg border border-[#171717]/10 px-3.5 py-2.5 text-sm"
+              >
+                <span className="text-[#171717]">{toggle.label}</span>
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={toggle.checked}
+                  onChange={(e) => toggle.onChange(e.target.checked)}
+                  className="h-4 w-4 accent-[#c2410c]"
+                />
+              </label>
+            ))}
+          </div>
+        </Card>
+
+        {canEdit && (
+          <div className="flex justify-end">
+            <Button type="submit" loading={saving}>
+              Save settings
+            </Button>
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}
