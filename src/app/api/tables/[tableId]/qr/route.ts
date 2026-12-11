@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
+import { requireRestaurantAccess } from '@/lib/auth/session';
 import { requireSupabaseDb, unwrapMaybe } from '@/lib/db';
+import { getAppOrigin } from '@/lib/http/origin';
 import { jsonError } from '@/lib/http/responses';
 import { PERMISSIONS } from '@/lib/permissions/rbac';
 import { generateTableQrPngBuffer, generateTableQrSvg } from '@/lib/qr';
 import { mapTable } from '@/lib/supabase/mappers';
-import { requireRestaurantAccess } from '@/lib/auth/session';
 import { buildTableQrUrl } from '@/services/tables';
 import type { DbRestaurantTableRow } from '@/types/database';
 
@@ -34,7 +35,7 @@ export async function GET(
     }
 
     const table = mapTable(tableRow);
-    const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || urlObj.origin;
+    const origin = getAppOrigin(request);
     const targetUrl = buildTableQrUrl(origin, actor.restaurantSlug, table.qrToken);
     const safeName = table.tableNumber.replace(/[^a-zA-Z0-9_-]/g, '_');
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRestaurantAccess } from '@/lib/auth/session';
 import { requireSupabaseDb, unwrapList } from '@/lib/db';
+import { getAppOrigin } from '@/lib/http/origin';
 import { jsonError } from '@/lib/http/responses';
 import { PERMISSIONS } from '@/lib/permissions/rbac';
 import {
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     );
     const tables = tableRows.map(mapTable);
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || urlObj.origin;
+    const origin = getAppOrigin(request);
 
     if (format === 'pdf') {
       const pdf = await generatePrintableQrStickerSheetPdf({
