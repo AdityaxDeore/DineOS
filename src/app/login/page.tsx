@@ -242,7 +242,7 @@ function LoginFormContent() {
                     setTab(item.id as LoginTab);
                     setError('');
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors ${
+                  className={`flex min-h-9 items-center justify-center gap-1 sm:gap-1.5 rounded-md px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-white text-[#171717] shadow-xs'
                       : 'text-[#525252] hover:text-[#171717]'

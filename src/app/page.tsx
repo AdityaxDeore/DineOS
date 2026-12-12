@@ -63,23 +63,24 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#f7f4ee] text-[#1f1b16]">
       <header className="border-b border-[#1f1b16]/8 bg-[#fdfbf7]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center" aria-label="DineOS home">
-            <DineOSLogo variant="full" height={32} />
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+          <Link href="/" className="flex items-center shrink-0" aria-label="DineOS home">
+            <DineOSLogo variant="full" height={28} className="sm:h-8" />
           </Link>
 
-          <nav className="flex items-center gap-4">
+          <nav className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <Link
               href="/login"
-              className="text-sm font-medium text-[#5e554a] hover:text-[#1f1b16] transition-colors"
+              className="inline-flex min-h-9 items-center px-2 text-xs sm:text-sm font-medium text-[#5e554a] hover:text-[#1f1b16] whitespace-nowrap transition-colors"
             >
               Sign in
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1f1b16] px-4 text-sm font-medium text-white hover:bg-[#332c24] transition-colors"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1f1b16] px-3 sm:px-4 text-xs sm:text-sm font-medium text-white hover:bg-[#332c24] whitespace-nowrap transition-colors"
             >
-              Register restaurant
+              <span className="sm:hidden">Get started</span>
+              <span className="hidden sm:inline">Register restaurant</span>
             </Link>
           </nav>
         </div>
@@ -98,17 +99,17 @@ export default function HomePage() {
               Connect table QR ordering, kitchen display tickets, waiter dispatch, Razorpay UPI,
               ingredient inventory, and GST-ready receipts on a single isolated PostgreSQL platform.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
               <Link
                 href="/register"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#c2410c] px-5 text-sm font-medium text-white hover:bg-[#9a3412] transition-colors"
+                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#c2410c] px-5 text-sm font-medium text-white hover:bg-[#9a3412] whitespace-nowrap transition-colors"
               >
                 Create restaurant account
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] hover:bg-[#efe9df] transition-colors"
+                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] hover:bg-[#efe9df] whitespace-nowrap transition-colors"
               >
                 Staff or owner sign in
               </Link>

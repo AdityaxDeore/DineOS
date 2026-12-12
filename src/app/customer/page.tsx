@@ -88,17 +88,17 @@ export default async function CustomerPortalPage() {
             Scan the permanent QR code on your restaurant table to start dining, customize dishes,
             and track your orders live.
           </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3 pt-2">
             <Link
               href="/customer/orders"
-              className="inline-flex min-h-10 items-center rounded-lg border border-[#1f1b16]/15 bg-white px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#fafafa]"
+              className="inline-flex min-h-11 sm:min-h-10 w-full sm:w-auto items-center justify-center rounded-lg border border-[#1f1b16]/15 bg-white px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#fafafa] whitespace-nowrap"
             >
               View past orders
             </Link>
             {!user && (
               <Link
                 href="/login"
-                className="inline-flex min-h-10 items-center rounded-lg bg-[#c2410c] px-4 text-xs font-medium text-white hover:bg-[#9a3412]"
+                className="inline-flex min-h-11 sm:min-h-10 w-full sm:w-auto items-center justify-center rounded-lg bg-[#c2410c] px-4 text-xs font-medium text-white hover:bg-[#9a3412] whitespace-nowrap"
               >
                 Sign in with DineOS
               </Link>

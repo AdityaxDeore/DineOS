@@ -52,7 +52,7 @@ export function KitchenShell({
             </div>
           </div>
 
-          <nav aria-label="Kitchen navigation" className="flex items-center gap-1.5">
+          <nav aria-label="Kitchen navigation" className="flex w-full sm:w-auto items-center gap-1.5 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
@@ -64,7 +64,7 @@ export function KitchenShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors',
+                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium whitespace-nowrap transition-colors',
                     active
                       ? 'bg-[#c2410c] text-white'
                       : 'bg-white/5 text-[#d4d4d8] hover:bg-white/10'

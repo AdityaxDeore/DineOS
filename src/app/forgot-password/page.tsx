@@ -54,10 +54,8 @@ function ForgotPasswordContent() {
     setBusy(true);
     try {
       const supabase = createClient();
-      const recoveryTarget = `/forgot-password?recovery=1${
-        safeNext ? `&next=${encodeURIComponent(safeNext)}` : ''
-      }`;
-      const callbackUrl = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(recoveryTarget)}`;
+      const resetPath = `/reset-password${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''}`;
+      const callbackUrl = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(resetPath)}`;
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: callbackUrl,
       });

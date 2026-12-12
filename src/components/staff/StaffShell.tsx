@@ -62,7 +62,7 @@ export function StaffShell({
             </div>
           </div>
 
-          <nav aria-label="Floor staff navigation" className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="Floor staff navigation" className="flex w-full sm:w-auto items-center gap-1.5 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -71,7 +71,7 @@ export function StaffShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors',
+                    'inline-flex min-h-10 sm:min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors',
                     active
                       ? 'bg-[#171717] text-white'
                       : 'text-[#525252] hover:bg-[#f4f4f5] hover:text-[#171717]'

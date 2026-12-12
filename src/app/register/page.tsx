@@ -231,10 +231,11 @@ export default function RegisterPage() {
                 We sent a verification link to <span className="font-medium text-[#171717]">{email}</span>.
                 Open the link to return here and complete your restaurant profile.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3 pt-1">
                 <Button
                   variant="outline"
                   onClick={() => window.location.reload()}
+                  className="w-full sm:w-auto"
                 >
                   I have verified my email
                 </Button>
@@ -244,6 +245,7 @@ export default function RegisterPage() {
                   loading={resending}
                   disabled={resendCooldown > 0}
                   onClick={handleResendVerification}
+                  className="w-full sm:w-auto"
                 >
                   {resendCooldown > 0
                     ? `Resend email in ${resendCooldown}s`
