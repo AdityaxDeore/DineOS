@@ -11,7 +11,7 @@ interface DineOSLogoProps {
   priority?: boolean;
 }
 
-const FULL_RATIO = 800 / 194;
+const FULL_RATIO = 800 / 184;
 
 export function DineOSLogo({
   variant = 'full',
