@@ -35,7 +35,48 @@ export default function AcceptInvitePage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleResendVerification = async () => {
+    if (!email.trim() || resendCooldown > 0) return;
+    setError('');
+    if (!isSupabaseConfigured()) {
+      setError('Supabase Auth is not configured.');
+      return;
+    }
+    setResending(true);
+    try {
+      const supabase = createClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/api/auth/callback?next=/invite/${encodeURIComponent(token)}`,
+        },
+      });
+      if (resendErr) {
+        setError(resendErr.message);
+        return;
+      }
+      setResendCooldown(60);
+      toast({ title: 'Verification email resent', kind: 'success' });
+    } catch {
+      setError('Unable to resend verification email.');
+    } finally {
+      setResending(false);
+    }
+  };
 
   useEffect(() => {
     async function load() {
@@ -120,6 +161,8 @@ export default function AcceptInvitePage() {
           return;
         }
         if (!data.session) {
+          setVerificationSent(true);
+          setResendCooldown(60);
           toast({
             title: 'Verify your email first',
             msg: 'Check your inbox, confirm your email, and return to this link.',
@@ -173,8 +216,43 @@ export default function AcceptInvitePage() {
         </div>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 space-y-2">
+            <p>{error}</p>
+            {mode === 'LOGIN' && Boolean(email.trim()) && /confirm|verif/i.test(error) && (
+              <button
+                type="button"
+                disabled={resending || resendCooldown > 0}
+                onClick={handleResendVerification}
+                className="font-medium text-[#c2410c] hover:underline disabled:opacity-60"
+              >
+                {resending
+                  ? 'Sending...'
+                  : resendCooldown > 0
+                    ? `Resend verification email in ${resendCooldown}s`
+                    : 'Resend verification email'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {verificationSent && !authUserEmail && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 space-y-2">
+            <p>
+              Verification email sent to <span className="font-medium">{email}</span>. Confirm your
+              email and return here to accept your invitation.
+            </p>
+            <button
+              type="button"
+              disabled={resending || resendCooldown > 0}
+              onClick={handleResendVerification}
+              className="font-medium text-[#c2410c] hover:underline disabled:opacity-60"
+            >
+              {resending
+                ? 'Sending...'
+                : resendCooldown > 0
+                  ? `Resend verification email in ${resendCooldown}s`
+                  : 'Resend verification email'}
+            </button>
           </div>
         )}
 
@@ -229,6 +307,16 @@ export default function AcceptInvitePage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'SIGNUP' ? 'Create password (min 8 chars)' : 'Your password'}
               />
+              {mode === 'LOGIN' && (
+                <div className="flex items-center justify-end">
+                  <Link
+                    href={`/forgot-password?email=${encodeURIComponent(email)}&next=${encodeURIComponent(`/invite/${token}`)}`}
+                    className="text-xs font-medium text-[#c2410c] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+              )}
               <Button type="submit" loading={busy} className="w-full">
                 {mode === 'SIGNUP' ? 'Create account & join' : 'Sign in & join'}
               </Button>

@@ -1,19 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Card, Input } from '@/components/ui/primitives';
 import { DineOSLogo } from '@/components/shared/DineOSLogo';
 import { useToast } from '@/components/ui/Toast';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
-  const [email, setEmail] = useState('');
+  const initialEmail = searchParams?.get('email') || '';
+  const nextPath = searchParams?.get('next') || '';
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '';
+  const recoveryParam = searchParams?.get('recovery') === '1';
+
+  const [email, setEmail] = useState(initialEmail);
   const [newPassword, setNewPassword] = useState('');
-  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(recoveryParam);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -48,8 +54,12 @@ export default function ForgotPasswordPage() {
     setBusy(true);
     try {
       const supabase = createClient();
+      const recoveryTarget = `/forgot-password?recovery=1${
+        safeNext ? `&next=${encodeURIComponent(safeNext)}` : ''
+      }`;
+      const callbackUrl = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(recoveryTarget)}`;
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/forgot-password`,
+        redirectTo: callbackUrl,
       });
       if (resetErr) {
         setError(resetErr.message);
@@ -82,7 +92,8 @@ export default function ForgotPasswordPage() {
         return;
       }
       toast({ title: 'Password updated', kind: 'success' });
-      router.push('/login');
+      router.push(safeNext || '/login');
+      router.refresh();
     } catch {
       setError('Failed to update password.');
     } finally {
@@ -171,11 +182,19 @@ export default function ForgotPasswordPage() {
         )}
 
         <div className="mt-6 text-center text-xs text-[#525252]">
-          <Link href="/login" className="text-[#c2410c] hover:underline">
-            Back to sign in
+          <Link href={safeNext || '/login'} className="text-[#c2410c] hover:underline">
+            {safeNext.startsWith('/invite/') ? 'Back to invitation' : 'Back to sign in'}
           </Link>
         </div>
       </Card>
     </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#f7f4ee]" />}>
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }
