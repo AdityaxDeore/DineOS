@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { KeyRound, Lock, Mail } from 'lucide-react';
@@ -38,6 +38,51 @@ function LoginFormContent() {
       : ''
   );
   const [magicSent, setMagicSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const showResendVerification =
+    tab === 'PASSWORD' &&
+    Boolean(email.trim()) &&
+    /confirm|verif/i.test(error);
+
+  const handleResendVerification = async () => {
+    if (!email.trim() || resendCooldown > 0) return;
+    if (!isSupabaseConfigured()) {
+      setError('Supabase Auth is not configured in environment variables.');
+      return;
+    }
+    setResending(true);
+    try {
+      const supabase = createClient();
+      const callbackUrl = `${window.location.origin}/api/auth/callback${
+        nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''
+      }`;
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: callbackUrl },
+      });
+      if (resendErr) {
+        setError(resendErr.message);
+        return;
+      }
+      setResendCooldown(60);
+      toast({ title: 'Verification email resent', kind: 'success' });
+    } catch {
+      setError('Unable to resend verification email.');
+    } finally {
+      setResending(false);
+    }
+  };
 
   // Staff PIN mode state
   const [restaurantSlug, setRestaurantSlug] = useState('');
@@ -98,6 +143,7 @@ function LoginFormContent() {
         return;
       }
       setMagicSent(true);
+      setResendCooldown(60);
       toast({ title: 'Sign-in link sent to your email', kind: 'success' });
     } catch {
       setError('Failed to send sign-in link.');
@@ -210,8 +256,22 @@ function LoginFormContent() {
           </div>
 
           {error && (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
-              {error}
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 space-y-2">
+              <p>{error}</p>
+              {showResendVerification && (
+                <button
+                  type="button"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={handleResendVerification}
+                  className="font-medium text-[#c2410c] hover:underline disabled:opacity-60"
+                >
+                  {resending
+                    ? 'Sending...'
+                    : resendCooldown > 0
+                      ? `Resend verification email in ${resendCooldown}s`
+                      : 'Resend verification email'}
+                </button>
+              )}
             </div>
           )}
 
@@ -252,9 +312,35 @@ function LoginFormContent() {
           {tab === 'MAGIC_LINK' && (
             <form onSubmit={handleMagicLink} className="mt-5 space-y-4">
               {magicSent ? (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 space-y-2">
-                  <p className="font-medium">Check your inbox</p>
-                  <p>We sent a one-time sign-in link to {email}.</p>
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 space-y-3">
+                  <div className="space-y-1">
+                    <p className="font-medium">Check your inbox</p>
+                    <p>We sent a one-time sign-in link to {email}.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={busy || resendCooldown > 0}
+                      className="font-medium text-[#c2410c] hover:underline disabled:opacity-60"
+                    >
+                      {busy
+                        ? 'Sending...'
+                        : resendCooldown > 0
+                          ? `Resend link in ${resendCooldown}s`
+                          : 'Resend sign-in link'}
+                    </button>
+                    <span aria-hidden="true" className="text-emerald-700/50">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMagicSent(false);
+                        setResendCooldown(0);
+                      }}
+                      className="text-emerald-800 hover:underline"
+                    >
+                      Use a different email
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>

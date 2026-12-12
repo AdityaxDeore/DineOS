@@ -16,7 +16,16 @@ export default function ForgotPasswordPage() {
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -29,8 +38,8 @@ export default function ForgotPasswordPage() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  const handleSendReset = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendResetEmail = async () => {
+    if (!email.trim() || resendCooldown > 0) return;
     setError('');
     if (!isSupabaseConfigured()) {
       setError('Supabase Auth is not configured.');
@@ -39,7 +48,7 @@ export default function ForgotPasswordPage() {
     setBusy(true);
     try {
       const supabase = createClient();
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/forgot-password`,
       });
       if (resetErr) {
@@ -47,12 +56,18 @@ export default function ForgotPasswordPage() {
         return;
       }
       setSent(true);
+      setResendCooldown(60);
       toast({ title: 'Reset instructions sent', kind: 'success' });
     } catch {
       setError('Failed to send reset email.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSendReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendResetEmail();
   };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
@@ -111,8 +126,33 @@ export default function ForgotPasswordPage() {
             </Button>
           </form>
         ) : sent ? (
-          <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
-            Recovery email sent to {email}. Check your inbox and follow the link.
+          <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 space-y-3">
+            <p>Recovery email sent to {email}. Check your inbox and follow the link.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={busy || resendCooldown > 0}
+                onClick={sendResetEmail}
+                className="font-medium text-[#c2410c] hover:underline disabled:opacity-60"
+              >
+                {busy
+                  ? 'Sending...'
+                  : resendCooldown > 0
+                    ? `Resend email in ${resendCooldown}s`
+                    : 'Resend recovery email'}
+              </button>
+              <span aria-hidden="true" className="text-emerald-700/50">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSent(false);
+                  setResendCooldown(0);
+                }}
+                className="text-emerald-800 hover:underline"
+              >
+                Use a different email
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSendReset} className="mt-5 space-y-4">

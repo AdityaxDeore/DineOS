@@ -39,7 +39,17 @@ export default function RegisterPage() {
   const [serviceChargePercent, setServiceChargePercent] = useState('0');
 
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -83,12 +93,42 @@ export default function RegisterPage() {
       if (data.session && data.user?.email_confirmed_at) {
         setStep('RESTAURANT');
       } else {
+        setResendCooldown(60);
         setStep('VERIFY_EMAIL');
       }
     } catch {
       setError('Unable to create account.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!email || resendCooldown > 0) return;
+    setError('');
+    if (!isSupabaseConfigured()) {
+      setError('Supabase Auth is not configured in environment variables.');
+      return;
+    }
+    setResending(true);
+    try {
+      const supabase = createClient();
+      const callbackUrl = `${window.location.origin}/api/auth/callback?next=/register`;
+      const { error: resendErr } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: callbackUrl },
+      });
+      if (resendErr) {
+        setError(resendErr.message);
+        return;
+      }
+      setResendCooldown(60);
+      toast({ title: 'Verification email resent', kind: 'success' });
+    } catch {
+      setError('Unable to resend verification email.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -191,13 +231,25 @@ export default function RegisterPage() {
                 We sent a verification link to <span className="font-medium text-[#171717]">{email}</span>.
                 Open the link to return here and complete your restaurant profile.
               </p>
-              <Button
-                variant="outline"
-                onClick={() => window.location.reload()}
-                className="mx-auto"
-              >
-                I have verified my email
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <Button
+                  variant="outline"
+                  onClick={() => window.location.reload()}
+                >
+                  I have verified my email
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  loading={resending}
+                  disabled={resendCooldown > 0}
+                  onClick={handleResendVerification}
+                >
+                  {resendCooldown > 0
+                    ? `Resend email in ${resendCooldown}s`
+                    : 'Resend verification email'}
+                </Button>
+              </div>
             </div>
           )}
 
@@ -307,10 +359,16 @@ export default function RegisterPage() {
             </form>
           )}
 
-          <div className="mt-6 border-t border-[#171717]/8 pt-4 text-center text-xs text-[#525252]">
-            Already registered?{' '}
-            <Link href="/login" className="font-medium text-[#c2410c] hover:underline">
-              Sign in
+          <div className="mt-6 border-t border-[#171717]/8 pt-4 text-center text-xs text-[#525252] space-x-2">
+            <span>
+              Already registered?{' '}
+              <Link href="/login" className="font-medium text-[#c2410c] hover:underline">
+                Sign in
+              </Link>
+            </span>
+            <span aria-hidden="true">·</span>
+            <Link href="/forgot-password" className="font-medium text-[#c2410c] hover:underline">
+              Forgot password?
             </Link>
           </div>
         </Card>
