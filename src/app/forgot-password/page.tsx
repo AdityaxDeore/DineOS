@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Card, Input } from '@/components/ui/primitives';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 import { useToast } from '@/components/ui/Toast';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -75,7 +76,10 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f4ee] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-[#f7f4ee] flex flex-col items-center justify-center gap-6 px-4 py-12">
+      <Link href="/" className="inline-flex items-center" aria-label="DineOS home">
+        <DineOSLogo variant="full" height={36} />
+      </Link>
       <Card className="w-full max-w-md p-6">
         <h1 className="text-xl font-medium text-[#171717]">
           {isRecoveryMode ? 'Choose a new password' : 'Reset your password'}

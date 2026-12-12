@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Mail } from 'lucide-react';
 import { Button, Card, Input, Select } from '@/components/ui/primitives';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 import { useToast } from '@/components/ui/Toast';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -132,11 +133,8 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-[#f7f4ee] px-4 py-12">
       <div className="mx-auto w-full max-w-xl space-y-6">
         <div className="text-center">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white">
-              D
-            </span>
-            <span className="text-lg font-semibold text-[#171717]">DineOS</span>
+          <Link href="/" className="inline-flex items-center justify-center" aria-label="DineOS home">
+            <DineOSLogo variant="full" height={38} />
           </Link>
           <h1 className="mt-4 text-2xl font-medium tracking-tight text-[#171717]">
             Register your restaurant

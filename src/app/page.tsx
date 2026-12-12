@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   UtensilsCrossed,
 } from 'lucide-react';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 
 export default function HomePage() {
   const portals = [
@@ -63,11 +64,8 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#f7f4ee] text-[#1f1b16]">
       <header className="border-b border-[#1f1b16]/8 bg-[#fdfbf7]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white">
-              D
-            </span>
-            <span className="text-base font-semibold tracking-tight text-[#1f1b16]">DineOS</span>
+          <Link href="/" className="flex items-center" aria-label="DineOS home">
+            <DineOSLogo variant="full" height={32} />
           </Link>
 
           <nav className="flex items-center gap-4">

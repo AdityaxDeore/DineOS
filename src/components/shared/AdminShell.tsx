@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn, elapsedLabel } from '@/lib/utils';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 
 interface NavItem {
   href: string;
@@ -225,10 +226,10 @@ export function AdminShell({
         </div>
       </div>
 
-      <div className="border-t border-[#171717]/8 pt-4 space-y-2">
-        <div className="px-2">
+      <div className="border-t border-[#171717]/8 pt-4 space-y-2.5">
+        <div className="px-2 space-y-1.5">
+          <DineOSLogo variant="full" height={20} priority={false} />
           <p className="text-xs font-medium text-[#171717] truncate">{userName}</p>
-          <p className="text-xs text-[#737373]">DineOS Console</p>
         </div>
         <div className="flex gap-2">
           <Link

@@ -14,6 +14,7 @@ import {
 import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/components/ui/Toast';
 import { Badge, Button } from '@/components/ui/primitives';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 import { cn } from '@/lib/utils';
 
 export interface CustomerContextPayload {
@@ -134,9 +135,10 @@ export function CustomerShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/customer"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white"
+              aria-label="DineOS Dining home"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
             >
-              D
+              <DineOSLogo variant="mark" height={34} />
             </Link>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#1f1b16] truncate">

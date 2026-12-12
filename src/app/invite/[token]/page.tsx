@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { Badge, Button, Card, Input, Spinner } from '@/components/ui/primitives';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 import { useToast } from '@/components/ui/Toast';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -155,7 +156,10 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f4ee] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-[#f7f4ee] flex flex-col items-center justify-center gap-6 px-4 py-12">
+      <Link href="/" className="inline-flex items-center" aria-label="DineOS home">
+        <DineOSLogo variant="full" height={34} />
+      </Link>
       <Card className="w-full max-w-md p-6 space-y-5">
         <div className="space-y-1">
           <Badge tone="accent">{invitation.role}</Badge>

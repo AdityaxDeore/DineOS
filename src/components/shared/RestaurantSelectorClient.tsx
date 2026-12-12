@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Building2 } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui/primitives';
+import { DineOSLogo } from '@/components/shared/DineOSLogo';
 
 interface MembershipOption {
   restaurantId: string;
@@ -51,6 +52,11 @@ export function RestaurantSelectorClient({
   return (
     <Card className="w-full max-w-lg p-6 space-y-5">
       <div>
+        <div className="mb-4">
+          <Link href="/" className="inline-flex items-center" aria-label="DineOS home">
+            <DineOSLogo variant="full" height={28} />
+          </Link>
+        </div>
         <p className="text-xs text-[#737373]">{userName}</p>
         <h1 className="mt-1 text-xl font-medium text-[#171717]">Select active restaurant</h1>
         <p className="mt-1 text-xs text-[#525252]">
