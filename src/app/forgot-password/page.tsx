@@ -82,7 +82,7 @@ export default function ForgotPasswordPage() {
         </h1>
         <p className="mt-1 text-xs text-[#525252]">
           {isRecoveryMode
-            ? 'Enter a strong new password for your RestroOS account.'
+            ? 'Enter a strong new password for your DineOS account.'
             : 'Enter your account email and we will send a password recovery link.'}
         </p>
 

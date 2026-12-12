@@ -12,7 +12,7 @@ export function jsonError(err: unknown) {
   if (err instanceof ServiceUnavailableError) {
     return NextResponse.json({ error: err.message }, { status: err.statusCode });
   }
-  console.error('[RestroOS API Error]', err);
+  console.error('[DineOS API Error]', err);
   return NextResponse.json(
     { error: 'An unexpected server error occurred. Please try again.' },
     { status: 500 }

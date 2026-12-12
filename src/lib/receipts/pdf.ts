@@ -235,7 +235,7 @@ export async function generateReceiptPdfBuffer(params: {
   );
   y -= 16;
 
-  page.drawText('Thank you for dining with us — Powered by RestroOS', {
+  page.drawText('Thank you for dining with us — Powered by DineOS', {
     x: left,
     y: Math.max(24, y),
     size: 8,

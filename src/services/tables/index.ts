@@ -350,7 +350,7 @@ export async function resolveTableQrAndJoinSession(params: {
   const table = mapTable(tableRow);
 
   if (!restaurant.orderingPreferences.allowGuestOrders && !params.customerId) {
-    throw new DomainError('Please sign in with your RestroOS account to dine at this restaurant.', 401);
+    throw new DomainError('Please sign in with your DineOS account to dine at this restaurant.', 401);
   }
 
   const identityCustomerId = params.customerId || null;

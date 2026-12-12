@@ -65,9 +65,9 @@ export default function HomePage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white">
-              R
+              D
             </span>
-            <span className="text-base font-semibold tracking-tight text-[#1f1b16]">RestroOS</span>
+            <span className="text-base font-semibold tracking-tight text-[#1f1b16]">DineOS</span>
           </Link>
 
           <nav className="flex items-center gap-4">

@@ -145,7 +145,7 @@ export function TableQrEntryClient({
         ) : !allowGuestOrders && !isSignedInUser ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-              {restaurant.name} requires a signed-in RestroOS account to place table orders.
+              {restaurant.name} requires a signed-in DineOS account to place table orders.
             </div>
             <Link
               href={`/login?next=${encodeURIComponent(`/r/${restaurant.slug}/table/${qrToken}`)}`}
@@ -181,7 +181,7 @@ export function TableQrEntryClient({
                   href={`/login?next=${encodeURIComponent(`/r/${restaurant.slug}/table/${qrToken}`)}`}
                   className="text-xs font-medium text-[#c2410c] hover:underline"
                 >
-                  Sign in with your RestroOS account instead
+                  Sign in with your DineOS account instead
                 </Link>
               </div>
             )}

@@ -169,9 +169,9 @@ function LoginFormContent() {
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white">
-              R
+              D
             </span>
-            <span className="text-lg font-semibold text-[#171717]">RestroOS</span>
+            <span className="text-lg font-semibold text-[#171717]">DineOS</span>
           </Link>
           <h1 className="mt-4 text-2xl font-medium tracking-tight text-[#171717]">
             Sign in to your account

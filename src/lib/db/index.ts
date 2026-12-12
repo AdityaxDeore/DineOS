@@ -59,7 +59,7 @@ export function throwSupabaseError(error: PostgrestError, context = 'database'):
   if (domainErr) {
     throw domainErr;
   }
-  console.error(`[RestroOS Supabase Error:${context}]`, {
+  console.error(`[DineOS Supabase Error:${context}]`, {
     code: error.code,
     message: error.message,
   });

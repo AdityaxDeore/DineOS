@@ -171,7 +171,7 @@ export async function ensureReceiptForOrder(orderId: string) {
       storagePath = candidatePath;
     }
   } catch (err) {
-    console.error('[RestroOS Storage Upload Warning]', err);
+    console.error('[DineOS Storage Upload Warning]', err);
   }
 
   if (existing) {

@@ -1,6 +1,6 @@
-# RestroOS — Multi-Tenant Restaurant Operating System
+# DineOS — Multi-Tenant Restaurant Operating System
 
-RestroOS is a unified, multi-tenant Restaurant Management SaaS platform built with Next.js App Router, TypeScript strict mode, Tailwind CSS, Supabase (PostgreSQL Data API + RPCs, Auth, Realtime, Storage), and Razorpay.
+DineOS is a unified, multi-tenant Restaurant Management SaaS platform built with Next.js App Router, TypeScript strict mode, Tailwind CSS, Supabase (PostgreSQL Data API + RPCs, Auth, Realtime, Storage), and Razorpay.
 
 ## Portals & Roles
 

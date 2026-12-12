@@ -136,11 +136,11 @@ export function CustomerShell({ children }: { children: React.ReactNode }) {
               href="/customer"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#c2410c] text-sm font-semibold text-white"
             >
-              R
+              D
             </Link>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-[#1f1b16] truncate">
-                {ctx?.dining?.restaurant.name || 'RestroOS Dining'}
+                {ctx?.dining?.restaurant.name || 'DineOS Dining'}
               </p>
               <div className="flex items-center gap-2 text-xs text-[#5e554a]">
                 {ctx?.dining ? (

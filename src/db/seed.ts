@@ -267,7 +267,7 @@ async function main() {
   });
   if (alertErr) throw alertErr;
 
-  console.log('RestroOS Supabase seed completed.');
+  console.log('DineOS Supabase seed completed.');
 }
 
 main().catch((err) => {

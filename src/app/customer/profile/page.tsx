@@ -73,7 +73,7 @@ export default function CustomerProfilePage() {
       <div>
         <h1 className="text-2xl font-medium tracking-tight text-[#1f1b16]">Account &amp; profile</h1>
         <p className="text-xs text-[#5e554a]">
-          Manage your RestroOS diner identity across visits
+          Manage your DineOS diner identity across visits
         </p>
       </div>
 
@@ -84,7 +84,7 @@ export default function CustomerProfilePage() {
             <span>Dining as a guest</span>
           </div>
           <p className="text-xs text-[#525252]">
-            Sign in with your RestroOS account to save order history and digital receipts across
+            Sign in with your DineOS account to save order history and digital receipts across
             restaurants.
           </p>
           <Link

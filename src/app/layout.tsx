@@ -7,7 +7,7 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'RestroOS — Multi-Tenant Restaurant Operating System',
+  title: 'DineOS — Multi-Tenant Restaurant Operating System',
   description:
     'Unified platform connecting restaurant owners, managers, kitchen display, floor staff, and QR table dining.',
 };

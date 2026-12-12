@@ -116,7 +116,7 @@ export async function placeCustomerOrder(
   const table = mapTable(tableRow);
 
   if (!restaurant.orderingPreferences.allowGuestOrders && !dining.customerId) {
-    throw new DomainError('Please sign in with your RestroOS account to place an order.', 401);
+    throw new DomainError('Please sign in with your DineOS account to place an order.', 401);
   }
 
   if (input.paymentMethod === 'CASH' && !restaurant.paymentConfig.allowCash) {

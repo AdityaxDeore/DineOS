@@ -22,7 +22,7 @@ export function getSmtpConfig(): SmtpConfig | null {
   const secure = (process.env.SMTP_SECURE || 'true').toLowerCase() !== 'false';
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_APP_PASSWORD?.trim();
-  const from = (process.env.EMAIL_FROM || (user ? `RestroOS <${user}>` : '')).trim();
+  const from = (process.env.EMAIL_FROM || (user ? `DineOS <${user}>` : '')).trim();
 
   if (!user || !pass || !from) return null;
   if (
@@ -79,7 +79,7 @@ export async function sendStaffInvitationEmail(params: {
     const expiryLabel = new Date(params.expiresAtIso).toUTCString();
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #171717; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 12px;">
-        <p style="font-size: 13px; color: #737373; margin: 0 0 8px;">RestroOS Staff Invitation</p>
+        <p style="font-size: 13px; color: #737373; margin: 0 0 8px;">DineOS Staff Invitation</p>
         <h1 style="font-size: 20px; font-weight: 600; margin: 0 0 16px;">Join ${escapeHtml(params.restaurantName)}</h1>
         <p style="font-size: 14px; line-height: 1.6; color: #525252; margin: 0 0 16px;">
           Hello ${escapeHtml(params.staffName)}, ${escapeHtml(params.inviterName)} has invited you to join
@@ -100,7 +100,7 @@ export async function sendStaffInvitationEmail(params: {
     const info = await transporter.sendMail({
       from: cfg.from,
       to: params.to,
-      subject: `Invitation to join ${params.restaurantName} on RestroOS`,
+      subject: `Invitation to join ${params.restaurantName} on DineOS`,
       text: `Hello ${params.staffName},\n\n${params.inviterName} invited you to join ${params.restaurantName} as ${params.role}.\nAccept invitation: ${params.inviteUrl}\nExpires: ${expiryLabel}`,
       html,
     });

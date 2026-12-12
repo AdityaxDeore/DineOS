@@ -68,7 +68,7 @@ export default async function RestaurantTableQrPage({
             href="/"
             className="inline-block text-xs font-medium text-[#c2410c] hover:underline"
           >
-            Go to RestroOS home
+            Go to DineOS home
           </Link>
         </div>
       </div>

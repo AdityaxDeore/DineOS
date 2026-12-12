@@ -100,7 +100,7 @@ export default async function CustomerPortalPage() {
                 href="/login"
                 className="inline-flex min-h-10 items-center rounded-lg bg-[#c2410c] px-4 text-xs font-medium text-white hover:bg-[#9a3412]"
               >
-                Sign in with RestroOS
+                Sign in with DineOS
               </Link>
             )}
           </div>

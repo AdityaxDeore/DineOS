@@ -1,4 +1,4 @@
-# RestroOS — Production Deployment Guide
+# DineOS — Production Deployment Guide
 
 ## 1. Infrastructure Architecture
 
@@ -30,7 +30,7 @@ openssl rand -hex 32
 ```
 
 Set the following in Vercel Project Settings → Environment Variables:
-- `NEXT_PUBLIC_APP_URL` — Canonical HTTPS URL (e.g. `https://app.restroos.in`)
+- `NEXT_PUBLIC_APP_URL` — Canonical HTTPS URL (e.g. `https://app.dineos.in`)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` (**Server-only** — never expose to client bundles)

@@ -228,7 +228,7 @@ export function AdminShell({
       <div className="border-t border-[#171717]/8 pt-4 space-y-2">
         <div className="px-2">
           <p className="text-xs font-medium text-[#171717] truncate">{userName}</p>
-          <p className="text-xs text-[#737373]">RestroOS Console</p>
+          <p className="text-xs text-[#737373]">DineOS Console</p>
         </div>
         <div className="flex gap-2">
           <Link
