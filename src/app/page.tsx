@@ -54,7 +54,7 @@ const modules = [
     title: 'Every number, accounted for',
     description:
       'Bring payments, split bills, inventory, feedback and downloadable receipts into one clear operating picture.',
-    icon: ChartIcon,
+    icon: BarChart3,
     tags: ['Payments', 'Inventory', 'Analytics'],
     tone: 'ink',
   },
