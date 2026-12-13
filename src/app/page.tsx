@@ -1,15 +1,11 @@
 import Link from 'next/link';
 import {
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   BarChart3,
-  BellRing,
   ChefHat,
   Check,
   ChevronDown,
-  CircleDollarSign,
-  Clock3,
   CreditCard,
   LayoutDashboard,
   Menu,
