@@ -7,9 +7,9 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'DineOS — Multi-Tenant Restaurant Operating System',
+  title: 'DineOS — The Operating System for Modern Restaurants',
   description:
-    'Unified platform connecting restaurant owners, managers, kitchen display, floor staff, and QR table dining.',
+    'One connected platform for QR ordering, kitchen operations, floor staff, payments, inventory and guest dining.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
