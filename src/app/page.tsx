@@ -322,7 +322,7 @@ export default function HomePage() {
             <Link href="/register" className="button button-cream button-large">Start with DineOS <ArrowUpRight size={16} /></Link>
             <span className="closing-note">A smarter way to run your restaurant starts here.</span>
           </div>
-          <div className="closing-stamp"><DineOSLogo variant="mark" height={52} /><span>THE RESTAURANT<br />OPERATING SYSTEM</span></div>
+          <div className="closing-stamp"><DineOSLogo variant="full" height={38} /></div>
         </section>
       </main>
 
