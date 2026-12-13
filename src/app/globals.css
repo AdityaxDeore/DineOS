@@ -392,3 +392,89 @@ body {
 @media (prefers-reduced-motion:reduce) {
   .dineos-site *, .dineos-site *:before, .dineos-site *:after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
 }
+
+
+/* Readability pass: increase supporting and interface typography without changing the visual hierarchy. */
+.dineos-site { font-size: 16px; }
+.announcement { font-size: 12px; }
+.announcement-pill { font-size: 10px; }
+.desktop-nav a, .header-login { font-size: 14px; }
+.button { font-size: 14px; }
+.button-small { font-size: 12px; }
+.eyebrow, .section-kicker { font-size: 11px; }
+.hero-description { font-size: 16px; line-height: 1.8; }
+.text-link, .underlined-link { font-size: 13px; }
+.hero-proof p { font-size: 12px; }
+.proof-avatars span { font-size: 11px; }
+.visual-label, .visual-caption { font-size: 10px; }
+.dashboard-window-label, .dashboard-live { font-size: 9px; }
+.dashboard-mini-brand { font-size: 12px; }
+.dashboard-nav-active, .dashboard-nav-item { font-size: 10px; }
+.dashboard-sidebar-bottom { font-size: 9px; }
+.dashboard-sidebar-bottom span { font-size: 8px; }
+.dashboard-heading p { font-size: 8px; }
+.dashboard-heading h3 { font-size: 19px; }
+.dashboard-heading>div>span, .dashboard-date { font-size: 9px; }
+.dashboard-stat>span { font-size: 8px; }
+.dashboard-stat strong { font-size: 21px; }
+.dashboard-stat small { font-size: 8px; }
+.dashboard-panel-head { font-size: 10px; }
+.dashboard-panel-head>span { font-size: 8px; }
+.order-number { font-size: 9px; }
+.dashboard-order-row b { font-size: 9px; }
+.dashboard-order-row small { font-size: 8px; }
+.dashboard-order-row em { font-size: 8px; }
+.table-cell { font-size: 9px; }
+.table-legend { font-size: 7px; }
+.dashboard-float-card>span:nth-child(2) b { font-size: 10px; }
+.dashboard-float-card>span:nth-child(2) small { font-size: 9px; }
+.dashboard-float-card>strong { font-size: 15px; }
+.hero-bottom { font-size: 10px; }
+.manifesto-copy p, .trust-copy>p { font-size: 15px; }
+.manifesto-rule { font-size: 10px; }
+.platform-heading>p, .roles-heading>p { font-size: 14px; }
+.module-card-top { font-size: 10px; }
+.module-card>p { font-size: 13px; line-height: 1.75; }
+.module-tags span { font-size: 9px; }
+.module-card-bottom { font-size: 9px; }
+.flow-intro>p { font-size: 14px; }
+.flow-step-copy>span { font-size: 10px; }
+.flow-step-copy p { font-size: 12px; line-height: 1.6; }
+.role-index { font-size: 11px; }
+.role-name p { font-size: 12px; }
+.role-features { font-size: 11px; }
+.trust-points>div>span b { font-size: 13px; }
+.trust-points>div>span small { font-size: 11px; }
+.closing-kicker { font-size: 10px; }
+.closing-content>p { font-size: 15px; }
+.closing-note { font-size: 10px; }
+.closing-stamp span { font-size: 9px; }
+.footer-column>span, .footer-note>span { font-size: 10px; }
+.footer-column a { font-size: 12px; }
+.footer-note>p { font-size: 18px; }
+.footer-bottom { font-size: 10px; }
+.footer-bottom>span:nth-child(2) { font-size: 9px; }
+
+@media (max-width:760px) {
+  .announcement { font-size: 11px; }
+  .hero-description { font-size: 15px; }
+  .hero-bottom { font-size: 8px; }
+  .module-card>p { font-size: 13px; }
+  .flow-intro>p { font-size: 14px; }
+  .role-name p { font-size: 11px; }
+  .closing-content>p { font-size: 15px; }
+}
+@media (max-width:430px) {
+  .header-actions .button { font-size: 11px; }
+  .dashboard-mini-brand { font-size: 9px; }
+  .dashboard-nav-active, .dashboard-nav-item { font-size: 7px; }
+  .dashboard-sidebar-bottom { font-size: 7px; }
+  .dashboard-heading h3 { font-size: 15px; }
+  .dashboard-stat>span { font-size: 7px; }
+  .dashboard-stat strong { font-size: 15px; }
+  .dashboard-stat small { font-size: 6px; }
+  .dashboard-float-card>span:nth-child(2) b { font-size: 8px; }
+  .dashboard-float-card>span:nth-child(2) small { font-size: 7px; }
+  .module-card>p { font-size: 13px; }
+  .role-name p { font-size: 10px; }
+}
