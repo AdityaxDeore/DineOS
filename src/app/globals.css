@@ -521,3 +521,15 @@ body {
   .closing-pattern::before,
   .closing-pattern::after { animation: none; opacity: .22; transform: translate(-50%, -50%) scale(1); }
 }
+
+/* Each wave carries several fine rings, like ripples spreading across water. */
+.closing-pattern::before,
+.closing-pattern::after {
+  border: 0;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 72px,
+    rgba(255, 231, 211, .34) 73px 75px,
+    transparent 76px 145px
+  );
+}
