@@ -478,3 +478,46 @@ body {
   .module-card>p { font-size: 13px; }
   .role-name p { font-size: 10px; }
 }
+
+
+/* Closing CTA: soft concentric ripple rings, expanding in staggered waves. */
+.closing-pattern {
+  inset: -35%;
+  opacity: 1;
+  background: none;
+  transform: none;
+  animation: none;
+  pointer-events: none;
+}
+.closing-pattern::before,
+.closing-pattern::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(82vw, 1080px);
+  aspect-ratio: 1;
+  border: 1.5px solid rgba(255, 231, 211, .32);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.55);
+  opacity: 0;
+  animation: closingRipple 8s cubic-bezier(.16,.55,.35,1) infinite;
+}
+.closing-pattern::after {
+  animation-delay: 4s;
+}
+@keyframes closingRipple {
+  0% { transform: translate(-50%, -50%) scale(.48); opacity: 0; }
+  12% { opacity: .7; }
+  75% { opacity: .22; }
+  100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+}
+@media (max-width: 760px) {
+  .closing-pattern { inset: -20%; }
+  .closing-pattern::before,
+  .closing-pattern::after { width: 125vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .closing-pattern::before,
+  .closing-pattern::after { animation: none; opacity: .22; transform: translate(-50%, -50%) scale(1); }
+}
