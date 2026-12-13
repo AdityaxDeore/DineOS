@@ -29,6 +29,7 @@ const modules = [
       'Give every table its own QR. Guests browse your menu, customise dishes, order together and follow progress from their phones.',
     icon: QrCode,
     tags: ['Table QR', 'Group ordering', 'Live updates'],
+    tagline: 'FROM SCAN TO ORDER',
     tone: 'sage',
   },
   {
@@ -38,6 +39,7 @@ const modules = [
       'Send every order straight to a live kitchen display. Clear tickets, prep timers and status updates keep the pass moving.',
     icon: ChefHat,
     tags: ['Live KDS', 'Prep timers', 'Order status'],
+    tagline: 'EVERY TICKET, IN SYNC',
     tone: 'clay',
   },
   {
@@ -47,6 +49,7 @@ const modules = [
       'Give staff a live view of every table, guest request and ready order, without chasing updates across the restaurant.',
     icon: Users,
     tags: ['Table overview', 'Waiter calls', 'Service alerts'],
+    tagline: 'SERVICE WITHOUT THE CHAOS',
     tone: 'butter',
   },
   {
@@ -56,6 +59,7 @@ const modules = [
       'Bring payments, split bills, inventory, feedback and downloadable receipts into one clear operating picture.',
     icon: BarChart3,
     tags: ['Payments', 'Inventory', 'Analytics'],
+    tagline: 'EVERY NUMBER, ACCOUNTED FOR',
     tone: 'ink',
   },
 ];
@@ -255,7 +259,7 @@ export default function HomePage() {
                   <h3>{module.title}</h3>
                   <p>{module.description}</p>
                   <div className="module-tags">{module.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-                  <div className="module-card-bottom"><span>CONNECTED BY DESIGN</span><ArrowUpRight size={16} /></div>
+                  <div className="module-card-bottom"><span>{module.tagline}</span><ArrowUpRight size={16} /></div>
                 </article>
               );
             })}
