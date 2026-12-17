@@ -43,3 +43,20 @@ DineOS is a unified, multi-tenant Restaurant Management SaaS platform built with
 - **Production Build**: `npm run build`
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) for Vercel + Supabase (Mumbai `ap-south-1`) production deployment instructions.
+
+
+## Contributing
+
+DineOS welcomes contributions from developers of all experience levels. Before making a change, please read the [Contributing Guide](./CONTRIBUTING.md), review the [Code of Conduct](./CODE_OF_CONDUCT.md), and check the existing [issues](https://github.com/bhav-17/DineOS/issues).
+
+For bugs and feature ideas, use the GitHub issue templates. For code changes, open a pull request against `main`. Pull requests are checked automatically for lint, TypeScript, tests, and a production build.
+
+- [Contributing guide](./CONTRIBUTING.md)
+- [Code of conduct](./CODE_OF_CONDUCT.md)
+- [Security policy](./SECURITY.md)
+- [Support](./SUPPORT.md)
+- [Deployment guide](./DEPLOYMENT.md)
+
+## Project status
+
+DineOS is under active development. Features, APIs, and database schemas may change. Please discuss larger changes in an issue before implementing them.
