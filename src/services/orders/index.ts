@@ -25,6 +25,8 @@ import {
   buildAlertDedupeKey,
   calculateOrderPricing,
   canTransitionOrderStatus,
+  KITCHEN_ACTIVE_STATUSES,
+  KITCHEN_HISTORY_STATUSES,
   projectOrderForKitchen,
   validateCustomizationSelections,
   type OrderStatus,
@@ -558,10 +560,8 @@ export async function listKitchenOrders(
   );
 
   const overdueThreshold = restaurant?.ordering_preferences?.overdueThresholdMinutes ?? 15;
-  const targetStatuses: OrderStatus[] =
-    view === 'history'
-      ? ['READY', 'SERVED', 'COMPLETED', 'CANCELLED']
-      : ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'];
+  const targetStatuses: readonly OrderStatus[] =
+    view === 'history' ? KITCHEN_HISTORY_STATUSES : KITCHEN_ACTIVE_STATUSES;
 
   const orderRows = unwrapList(
     await db
