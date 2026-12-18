@@ -160,8 +160,7 @@ export default function RegisterPage() {
         return;
       }
       toast({ title: 'Restaurant workspace created', kind: 'success' });
-      router.push(json.redirectTo || '/admin');
-      router.refresh();
+      router.replace(json.redirectTo || '/admin');
     } catch {
       setError('Network error while creating restaurant.');
     } finally {
@@ -192,7 +191,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'ACCOUNT' && (
-            <form onSubmit={handleAccountSignup} className="space-y-4">
+            <form onSubmit={handleAccountSignup} className="auth-step-enter space-y-4">
               <Input
                 label="Owner full name"
                 required
@@ -224,7 +223,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'VERIFY_EMAIL' && (
-            <div className="space-y-4 text-center py-4">
+            <div className="auth-step-enter space-y-4 text-center py-4">
               <Mail className="mx-auto h-10 w-10 text-[#c2410c]" strokeWidth={1.75} />
               <h2 className="text-lg font-medium text-[#171717]">Verify your email address</h2>
               <p className="text-sm text-[#525252]">
@@ -256,7 +255,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'RESTAURANT' && (
-            <form onSubmit={handleCreateRestaurant} className="space-y-4">
+            <form onSubmit={handleCreateRestaurant} className="auth-step-enter space-y-4">
               <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>Verified owner account: {email}</span>
