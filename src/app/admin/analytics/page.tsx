@@ -3,6 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Badge, Card, EmptyState, Spinner } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
+import {
+  analyticsCsvFilename,
+  applyAnalyticsLoadResult,
+  buildAnalyticsCsv,
+  canExportAnalytics,
+  type LoadedAnalytics,
+} from '@/services/analytics/logic';
 
 interface AnalyticsData {
   verifiedRevenuePaise: number;
@@ -27,18 +34,43 @@ interface AnalyticsData {
 export default function AdminAnalyticsPage() {
   const [range, setRange] = useState<'today' | '7d' | '30d' | '90d'>('7d');
   const [loading, setLoading] = useState(true);
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  // Data stays tagged with the range it loaded for, so a failed reload
+  // can't re-label the previous range's numbers as the new range.
+  const [loaded, setLoaded] = useState<LoadedAnalytics<AnalyticsData> | null>(null);
+  const analytics = loaded?.data ?? null;
+  const exportable = canExportAnalytics(loaded, range, loading);
 
   const loadAnalytics = useCallback(async (selectedRange: string) => {
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/analytics?range=${selectedRange}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (res.ok) setAnalytics(json.analytics);
+      const json = res.ok ? await res.json() : null;
+      setLoaded((prev) =>
+        applyAnalyticsLoadResult(
+          prev,
+          selectedRange,
+          res.ok ? { ok: true, data: json.analytics } : { ok: false }
+        )
+      );
+    } catch {
+      setLoaded((prev) => applyAnalyticsLoadResult(prev, selectedRange, { ok: false }));
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const exportCsv = () => {
+    if (!canExportAnalytics(loaded, range, loading)) return;
+    const blob = new Blob([buildAnalyticsCsv(loaded.data, loaded.range)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = analyticsCsvFilename(loaded.range);
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     const t = setTimeout(() => void loadAnalytics(range), 0);
@@ -60,26 +92,36 @@ export default function AdminAnalyticsPage() {
           </p>
         </div>
 
-        <div className="flex gap-1.5 rounded-lg bg-[#f4f4f5] p-1">
-          {(
-            [
-              { id: 'today', label: 'Today' },
-              { id: '7d', label: '7 days' },
-              { id: '30d', label: '30 days' },
-              { id: '90d', label: '90 days' },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRange(r.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                range === r.id ? 'bg-white text-[#171717] shadow-xs' : 'text-[#525252]'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={!exportable}
+            className="rounded-lg border border-[#171717]/10 bg-white px-3 py-1.5 text-xs font-medium text-[#171717] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+          <div className="flex gap-1.5 rounded-lg bg-[#f4f4f5] p-1">
+            {(
+              [
+                { id: 'today', label: 'Today' },
+                { id: '7d', label: '7 days' },
+                { id: '30d', label: '30 days' },
+                { id: '90d', label: '90 days' },
+              ] as const
+            ).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRange(r.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  range === r.id ? 'bg-white text-[#171717] shadow-xs' : 'text-[#525252]'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

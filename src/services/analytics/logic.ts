@@ -163,3 +163,109 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
     categoryPerformance,
   };
 }
+
+export type AnalyticsReport = ReturnType<typeof aggregateRestaurantAnalytics>;
+
+// Quote when needed, and neutralise leading =/+/-/@ so a dish or category
+// name can't turn into a spreadsheet formula when the file is opened.
+function csvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+const csvRow = (cells: Array<string | number | null | undefined>) => cells.map(csvCell).join(',');
+// Money stays as plain 2dp rupees (from the source paise), not the formatted
+// display string, so spreadsheets can sum it.
+const rupees = (paise: number) => (paise / 100).toFixed(2);
+
+/**
+ * CSV for the analytics report the dashboard is already showing, so the
+ * export inherits the active date range and restaurant scope of that fetch.
+ * Empty sections still emit their headers instead of erroring.
+ */
+export function buildAnalyticsCsv(report: AnalyticsReport, rangeLabel: string): string {
+  const lines: string[] = [
+    csvRow(['DineOS analytics export']),
+    csvRow(['Range', rangeLabel]),
+    '',
+    csvRow(['Summary']),
+    csvRow(['Metric', 'Value']),
+    csvRow(['Verified revenue (INR)', rupees(report.verifiedRevenuePaise)]),
+    csvRow(['Total orders', report.totalOrders]),
+    csvRow(['Valid orders', report.validOrdersCount]),
+    csvRow(['Completed orders', report.completedOrders]),
+    csvRow(['Cancelled orders', report.cancelledOrders]),
+    csvRow(['Average order value (INR)', rupees(report.averageOrderValuePaise)]),
+    csvRow(['Pending orders', report.pendingOrdersCount]),
+    csvRow(['Pending payments', report.pendingPaymentsCount]),
+    csvRow(['Pending payments amount (INR)', rupees(report.pendingPaymentsAmountPaise)]),
+    csvRow(['Low-stock items', report.lowStockCount]),
+    csvRow(['Average rating', report.averageRating]),
+    csvRow(['Feedback count', report.feedbackCount]),
+    '',
+    csvRow(['Revenue and orders by day']),
+    csvRow(['Date', 'Revenue (INR)', 'Orders']),
+    ...report.seriesOverTime.map((d) => csvRow([d.date, rupees(d.revenuePaise), d.ordersCount])),
+    '',
+    csvRow(['Payment methods']),
+    csvRow(['Method', 'Count', 'Amount (INR)']),
+    ...report.paymentMethodDistribution.map((m) => csvRow([m.method, m.count, rupees(m.amountPaise)])),
+    '',
+    csvRow(['Popular menu items']),
+    csvRow(['Item', 'Quantity', 'Sales (INR)']),
+    ...report.popularMenuItems.map((i) => csvRow([i.name, i.quantity, rupees(i.revenuePaise)])),
+    '',
+    csvRow(['Category performance']),
+    csvRow(['Category', 'Units', 'Sales (INR)']),
+    ...report.categoryPerformance.map((c) => csvRow([c.category, c.quantity, rupees(c.revenuePaise)])),
+    '',
+    csvRow(['Peak hours']),
+    csvRow(['Hour', 'Orders']),
+    ...report.peakHours.map((h) => csvRow([h.hour, h.orders])),
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function analyticsCsvFilename(rangeLabel: string, exportedAt = new Date()): string {
+  const safeRange =
+    rangeLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'report';
+  const day = Number.isNaN(exportedAt.getTime())
+    ? 'export'
+    : exportedAt.toISOString().slice(0, 10);
+  return `dineos-analytics-${safeRange}-${day}.csv`;
+}
+
+/**
+ * Analytics data tagged with the range it was actually loaded for. Keeping
+ * the range with the data (instead of trusting the currently selected range)
+ * is what stops a failed reload from exporting the previous range's numbers
+ * under the new range's name.
+ */
+export interface LoadedAnalytics<T> {
+  range: string;
+  data: T;
+}
+
+/**
+ * Apply a load result: success replaces the tagged data, failure (non-OK
+ * response or a thrown fetch) keeps the previous data for display but leaves
+ * its old range tag untouched, so it stays un-exportable for the new range.
+ */
+export function applyAnalyticsLoadResult<T>(
+  previous: LoadedAnalytics<T> | null,
+  requestedRange: string,
+  result: { ok: true; data: T } | { ok: false }
+): LoadedAnalytics<T> | null {
+  return result.ok ? { range: requestedRange, data: result.data } : previous;
+}
+
+/** Export is only allowed for data that loaded successfully for this range. */
+export function canExportAnalytics<T>(
+  loaded: LoadedAnalytics<T> | null,
+  selectedRange: string,
+  loading: boolean
+): loaded is LoadedAnalytics<T> {
+  return !loading && loaded !== null && loaded.range === selectedRange;
+}
