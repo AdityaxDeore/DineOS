@@ -8,6 +8,9 @@ import {
   applyAnalyticsLoadResult,
   buildAnalyticsCsv,
   canExportAnalytics,
+  formatDateOnlyLabel,
+  validateCustomRange,
+  type AnalyticsRangeSelection,
   type LoadedAnalytics,
 } from '@/services/analytics/logic';
 
@@ -32,18 +35,37 @@ interface AnalyticsData {
 }
 
 export default function AdminAnalyticsPage() {
-  const [range, setRange] = useState<'today' | '7d' | '30d' | '90d'>('7d');
+  const [range, setRange] = useState<AnalyticsRangeSelection>('7d');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+  const [appliedCustom, setAppliedCustom] = useState<{ start: string; end: string } | null>(null);
+  const customError =
+    range === 'custom' && (customStart || customEnd)
+      ? validateCustomRange(customStart, customEnd)
+      : null;
+  // The tag data is loaded/exported under: presets by id, custom by its dates.
+  const selectionKey =
+    range === 'custom' && appliedCustom
+      ? `custom:${appliedCustom.start}:${appliedCustom.end}`
+      : range;
+  const activeRangeLabel =
+    range === 'custom' && appliedCustom
+      ? `${formatDateOnlyLabel(appliedCustom.start)} – ${formatDateOnlyLabel(appliedCustom.end)}`
+      : { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', custom: 'Custom range' }[range];
   const [loading, setLoading] = useState(true);
   // Data stays tagged with the range it loaded for, so a failed reload
   // can't re-label the previous range's numbers as the new range.
   const [loaded, setLoaded] = useState<LoadedAnalytics<AnalyticsData> | null>(null);
   const analytics = loaded?.data ?? null;
-  const exportable = canExportAnalytics(loaded, range, loading);
+  const exportable = canExportAnalytics(loaded, selectionKey, loading);
 
   const loadAnalytics = useCallback(async (selectedRange: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/analytics?range=${selectedRange}`, { cache: 'no-store' });
+      const query = selectedRange.startsWith('custom:')
+        ? `range=custom&from=${selectedRange.split(':')[1]}&to=${selectedRange.split(':')[2]}`
+        : `range=${selectedRange}`;
+      const res = await fetch(`/api/admin/analytics?${query}`, { cache: 'no-store' });
       const json = res.ok ? await res.json() : null;
       setLoaded((prev) =>
         applyAnalyticsLoadResult(
@@ -60,7 +82,7 @@ export default function AdminAnalyticsPage() {
   }, []);
 
   const exportCsv = () => {
-    if (!canExportAnalytics(loaded, range, loading)) return;
+    if (!canExportAnalytics(loaded, selectionKey, loading)) return;
     const blob = new Blob([buildAnalyticsCsv(loaded.data, loaded.range)], {
       type: 'text/csv;charset=utf-8',
     });
@@ -73,9 +95,10 @@ export default function AdminAnalyticsPage() {
   };
 
   useEffect(() => {
-    const t = setTimeout(() => void loadAnalytics(range), 0);
+    if (range === 'custom' && !appliedCustom) return; // wait for Apply
+    const t = setTimeout(() => void loadAnalytics(selectionKey), 0);
     return () => clearTimeout(t);
-  }, [loadAnalytics, range]);
+  }, [loadAnalytics, range, appliedCustom, selectionKey]);
 
   if (loading && !analytics) return <Spinner label="Aggregating live restaurant metrics..." />;
 
@@ -108,6 +131,7 @@ export default function AdminAnalyticsPage() {
                 { id: '7d', label: '7 days' },
                 { id: '30d', label: '30 days' },
                 { id: '90d', label: '90 days' },
+                { id: 'custom', label: 'Custom' },
               ] as const
             ).map((r) => (
               <button
@@ -123,6 +147,45 @@ export default function AdminAnalyticsPage() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[#525252]">
+        <span>
+          Showing: <span className="font-medium text-[#171717]">{activeRangeLabel}</span>
+        </span>
+        {range === 'custom' && (
+          <>
+            <label className="flex items-center gap-1.5">
+              From
+              <input
+                type="date"
+                value={customStart}
+                max={customEnd || undefined}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="rounded-lg border border-[#171717]/10 bg-white px-2 py-1.5 text-xs text-[#171717]"
+              />
+            </label>
+            <label className="flex items-center gap-1.5">
+              To
+              <input
+                type="date"
+                value={customEnd}
+                min={customStart || undefined}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="rounded-lg border border-[#171717]/10 bg-white px-2 py-1.5 text-xs text-[#171717]"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={Boolean(validateCustomRange(customStart, customEnd))}
+              onClick={() => setAppliedCustom({ start: customStart, end: customEnd })}
+              className="rounded-lg bg-[#171717] px-3 py-1.5 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Apply range
+            </button>
+            {customError && <span className="text-[#b91c1c]">{customError}</span>}
+          </>
+        )}
       </div>
 
       {!analytics ? (

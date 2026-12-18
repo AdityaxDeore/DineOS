@@ -1,7 +1,7 @@
 import 'server-only';
 import { requireSupabaseDb, throwSupabaseError, unwrapList } from '@/lib/db';
 import { mapOrder, mapOrderItem, mapPayment } from '@/lib/supabase/mappers';
-import { aggregateRestaurantAnalytics } from '@/services/analytics/logic';
+import { aggregateRestaurantAnalytics, isValidTimeZone } from '@/services/analytics/logic';
 import type {
   DbInventoryRow,
   DbMenuCategoryRow,
@@ -168,4 +168,17 @@ export async function getAdminOverviewMetrics(restaurantId: string) {
     activeTablesCount: activeSessionsRes.count ?? 0,
     totalTablesCount: activeTablesRes.count ?? 0,
   };
+}
+
+/** Restaurant-configured timezone for analytics day boundaries (#7). */
+export async function getRestaurantTimeZone(restaurantId: string): Promise<string> {
+  const db = requireSupabaseDb();
+  const { data, error } = await db
+    .from('restaurants')
+    .select('timezone')
+    .eq('id', restaurantId)
+    .maybeSingle<{ timezone: string | null }>();
+  if (error) throwSupabaseError(error, 'analyticsRestaurantTimeZone');
+  const timeZone = data?.timezone?.trim();
+  return timeZone && isValidTimeZone(timeZone) ? timeZone : 'Asia/Kolkata';
 }
