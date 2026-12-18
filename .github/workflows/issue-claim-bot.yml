@@ -1,0 +1,168 @@
+name: Issue claim bot
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+# Serialize commands for each issue so two contributors cannot claim it together.
+concurrency:
+  group: issue-claim-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  commands:
+    if: github.event.issue.pull_request == null && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Process issue command
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comment = context.payload.comment;
+            const command = comment.body.trim().toLowerCase();
+            const actor = comment.user.login;
+            const issue = await github.rest.issues.get({ owner, repo, issue_number });
+
+            if (issue.data.state !== "open") {
+              if (["/assign", "/unassign", "/help"].includes(command)) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number,
+                  body: "This issue is closed, so I can't process commands. Please choose an open issue."
+                });
+              }
+              return;
+            }
+
+            if (command === "/help") {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number,
+                body: [
+                  "### DineOS issue bot",
+                  "- `/assign` — claim this issue for yourself.",
+                  "- `/unassign` — release your own assignment or claim.",
+                  "- `/help` — show this message.",
+                  "",
+                  "Commands must be posted as a standalone comment on an open issue."
+                ].join("\n")
+              });
+              return;
+            }
+
+            if (!["/assign", "/unassign"].includes(command)) return;
+
+            const isMaintainer = async () => {
+              try {
+                const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                  owner, repo, username: actor
+                });
+                return ["admin", "maintain", "write"].includes(data.permission);
+              } catch {
+                return false;
+              }
+            };
+
+            const getClaimLabel = async () => {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: "claimed" });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                try {
+                  await github.rest.issues.createLabel({
+                    owner, repo, name: "claimed", color: "0e8a16",
+                    description: "An outside contributor has claimed this issue"
+                  });
+                } catch (createError) {
+                  if (createError.status !== 422) throw createError;
+                }
+              }
+            };
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100
+            });
+            const claimPattern = /<!-- dineos-claim:([a-z0-9-]+) -->/i;
+            const latestClaimComment = [...comments].reverse().find(item =>
+              item.user?.type === "Bot" && claimPattern.test(item.body || "")
+            );
+            const fallbackClaimant = latestClaimComment?.body.match(claimPattern)?.[1] ?? null;
+            const hasClaimLabel = issue.data.labels.some(label =>
+              (typeof label === "string" ? label : label.name) === "claimed"
+            );
+            const assignees = issue.data.assignees.map(user => user.login);
+            const maintainer = await isMaintainer();
+
+            if (command === "/assign") {
+              if (assignees.includes(actor) || (hasClaimLabel && fallbackClaimant === actor)) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number,
+                  body: `@\${actor}, this issue is already claimed by you. You're good to go!`
+                });
+                return;
+              }
+
+              if (assignees.length > 0 || hasClaimLabel) {
+                const ownerText = assignees.length
+                  ? assignees.map(name => `@\${name}`).join(", ")
+                  : fallbackClaimant ? `@\${fallbackClaimant}` : "another contributor";
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number,
+                  body: `This issue is already claimed by \${ownerText}. Please choose another issue or ask a maintainer if the claim is stale.`
+                });
+                return;
+              }
+
+              try {
+                await github.rest.issues.addAssignees({
+                  owner, repo, issue_number, assignees: [actor]
+                });
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number,
+                  body: `Successfully assigned this issue to @\${actor}. Happy contributing! 🎉`
+                });
+              } catch (error) {
+                if (error.status !== 422) throw error;
+
+                // GitHub may reject assigning an outside contributor. Reserve the issue with a label instead.
+                await getClaimLabel();
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number, labels: ["claimed"]
+                });
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number,
+                  body: `@\${actor}, GitHub doesn't allow me to add you as an assignee, so I've reserved this issue for you with the \`claimed\` label. Please proceed!\n\n<!-- dineos-claim:\${actor} -->`
+                });
+              }
+              return;
+            }
+
+            // /unassign: contributors can release their own claim; maintainers can release any claim.
+            const isAssigned = assignees.includes(actor);
+            const isFallbackClaimant = hasClaimLabel && fallbackClaimant === actor;
+            if (!isAssigned && !isFallbackClaimant && !maintainer) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number,
+                body: `@\${actor}, you can only release your own claim. Ask a maintainer if this issue needs to be freed up.`
+              });
+              return;
+            }
+
+            if (isAssigned) {
+              await github.rest.issues.removeAssignees({
+                owner, repo, issue_number, assignees: [actor]
+              });
+            }
+            if (hasClaimLabel && (isFallbackClaimant || maintainer)) {
+              await github.rest.issues.removeLabel({
+                owner, repo, issue_number, name: "claimed"
+              });
+            }
+            await github.rest.issues.createComment({
+              owner, repo, issue_number,
+              body: `The claim has been released by @\${actor}. This issue is available for someone else to pick up.`
+            });
