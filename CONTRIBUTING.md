@@ -9,6 +9,28 @@ Thank you for considering a contribution to DineOS! Contributions of all sizes a
 3. For a substantial change, open or comment on an issue first so the approach can be discussed before you spend time implementing it.
 4. If you want to work on an issue, leave a comment asking to be assigned. Please wait for confirmation before starting work that may overlap with someone else's contribution.
 
+## Claiming an issue
+
+DineOS uses a GitHub Actions issue bot to make issue claims straightforward.
+
+1. Choose an open issue that is not already assigned or claimed. Read the discussion and check that nobody is actively working on it.
+2. Comment with **`/assign`** on the issue (as a standalone command).
+3. Wait for the bot's reply before starting. A successful reply confirms that your claim has been recorded.
+
+The bot will assign you directly when GitHub allows it. If GitHub does not allow an outside contributor to be added as an assignee, the bot will instead add the `claimed` label and record your GitHub username in its confirmation comment. This fallback still reserves the issue so another contributor cannot claim it at the same time.
+
+Available issue commands:
+
+| Command | Description |
+| --- | --- |
+| `/assign` | Claim an open issue for yourself. |
+| `/unassign` | Release your own assignment or claim. |
+| `/help` | Show the available commands. |
+
+A claim is for one issue at a time. Please do not claim an issue unless you are ready to work on it, keep the discussion updated, and open a pull request that references the issue (for example, `Closes #123`). If your plans change, use `/unassign` so someone else can take it.
+
+The bot only processes commands on open issues, not pull requests. Maintainers can still manage assignments manually.
+
 ## Development setup
 
 ### Requirements
