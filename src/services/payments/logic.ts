@@ -1,5 +1,63 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { TaxConfig } from '@/types/database';
+import type { BillSplitStatus, TaxConfig } from '@/types/database';
+
+export interface SplitParticipantOrderRef {
+  restaurantId: string;
+  billSplitId: string;
+}
+
+export interface BillSplitOrderRef {
+  id: string;
+  restaurantId: string;
+  orderId: string;
+  status: BillSplitStatus;
+}
+
+export type SplitParticipantOrderValidation =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | 'missing-bill-split'
+        | 'restaurant-mismatch'
+        | 'order-mismatch'
+        | 'cancelled-bill-split';
+    };
+
+/**
+ * A split participant may only be paid against the order its parent bill
+ * split was created for. Checking the participant's restaurant alone is not
+ * enough: within one restaurant, a participant from order A's split must not
+ * be attachable to a checkout (and payment record) for order B.
+ */
+export function validateSplitParticipantForOrder(
+  participant: SplitParticipantOrderRef,
+  billSplit: BillSplitOrderRef | null,
+  order: { id: string; restaurantId: string }
+): SplitParticipantOrderValidation {
+  if (
+    !participant.billSplitId?.trim() ||
+    !billSplit ||
+    !billSplit.id?.trim() ||
+    billSplit.id !== participant.billSplitId
+  ) {
+    return { ok: false, reason: 'missing-bill-split' };
+  }
+  if (
+    !order.restaurantId?.trim() ||
+    participant.restaurantId !== order.restaurantId ||
+    billSplit.restaurantId !== order.restaurantId
+  ) {
+    return { ok: false, reason: 'restaurant-mismatch' };
+  }
+  if (!order.id?.trim() || billSplit.orderId !== order.id) {
+    return { ok: false, reason: 'order-mismatch' };
+  }
+  if (billSplit.status === 'CANCELLED') {
+    return { ok: false, reason: 'cancelled-bill-split' };
+  }
+  return { ok: true };
+}
 
 export function verifyRazorpayPaymentSignature(
   razorpayOrderId: string,
