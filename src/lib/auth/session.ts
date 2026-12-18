@@ -258,23 +258,19 @@ export async function getActivePinSession(): Promise<ActiveMembershipContext | n
   };
 }
 
-export async function getActiveMembership(userId: string): Promise<ActiveMembershipContext | null> {
-  const memberships = await getUserMemberships(userId);
+function selectActiveMembership(
+  memberships: Awaited<ReturnType<typeof getUserMemberships>>,
+  rawCookie?: string
+): ActiveMembershipContext | null {
   if (memberships.length === 0) return null;
 
-  const cookieStore = await cookies();
-  const rawCookie = cookieStore.get(ACTIVE_RESTAURANT_COOKIE)?.value;
   let chosen = memberships[0];
-
   if (rawCookie) {
     const parsed = verifySignedPayload<{ restaurantId: string }>(rawCookie);
     if (parsed?.restaurantId) {
-      const matched = memberships.find((m) => m.restaurantId === parsed.restaurantId);
-      if (matched) {
-        chosen = matched;
-      } else if (memberships.length > 1) {
-        return null;
-      }
+      const matched = memberships.find((membership) => membership.restaurantId === parsed.restaurantId);
+      if (matched) chosen = matched;
+      else if (memberships.length > 1) return null;
     } else if (memberships.length > 1) {
       return null;
     }
@@ -295,6 +291,12 @@ export async function getActiveMembership(userId: string): Promise<ActiveMembers
     permissions: getEffectivePermissions(chosen.role as MemberRole, chosen.permissions ?? []),
     authMethod: 'SUPABASE',
   };
+}
+
+export async function getActiveMembership(userId: string): Promise<ActiveMembershipContext | null> {
+  const memberships = await getUserMemberships(userId);
+  const cookieStore = await cookies();
+  return selectActiveMembership(memberships, cookieStore.get(ACTIVE_RESTAURANT_COOKIE)?.value);
 }
 
 export async function resolveActorContext(): Promise<ActiveMembershipContext | null> {
@@ -343,11 +345,17 @@ export async function requirePortalPageAccess(
   }
 
   if (user) {
+    // Resolve the active workspace from the membership query already loaded here.
+    // Calling getActiveMembership() would fetch memberships, restaurants and profile a second time.
     const memberships = await getUserMemberships(user.id);
     if (memberships.length === 0) {
       redirect('/customer');
     }
-    const active = await getActiveMembership(user.id);
+    const cookieStore = await cookies();
+    const active = selectActiveMembership(
+      memberships,
+      cookieStore.get(ACTIVE_RESTAURANT_COOKIE)?.value
+    );
     if (!active) {
       redirect('/select-restaurant');
     }

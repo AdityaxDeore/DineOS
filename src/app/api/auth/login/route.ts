@@ -53,17 +53,19 @@ export async function POST(request: Request) {
     }
 
     const cookieStore = await cookies();
-    await revokePinSessionByCookie(cookieStore.get(PIN_SESSION_COOKIE)?.value);
-
-    const destination = await resolvePostLoginDestination(data.user.id);
-
-    await recordAuditLog({
-      actorUserId: data.user.id,
-      action: 'USER_LOGIN_PASSWORD',
-      entityType: 'user',
-      entityId: data.user.id,
-      ipAddress: ip,
-    });
+    // These operations are independent: resolve the destination, revoke any prior
+    // terminal session, and write the audit event without serialising their latency.
+    const [destination] = await Promise.all([
+      resolvePostLoginDestination(data.user.id),
+      revokePinSessionByCookie(cookieStore.get(PIN_SESSION_COOKIE)?.value),
+      recordAuditLog({
+        actorUserId: data.user.id,
+        action: 'USER_LOGIN_PASSWORD',
+        entityType: 'user',
+        entityId: data.user.id,
+        ipAddress: ip,
+      }),
+    ]);
 
     return NextResponse.json({
       redirectTo: destination.redirectTo,

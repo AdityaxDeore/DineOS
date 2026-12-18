@@ -564,3 +564,16 @@ body {
   }
   .dashboard-float-card { animation-duration: 3.1s; }
 }
+
+
+/* Short, restrained entrance for auth steps; keep movement off the critical path. */
+@keyframes authStepEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-step-enter {
+  animation: authStepEnter 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-step-enter { animation: none; }
+}

@@ -54,15 +54,15 @@ export default function RegisterPage() {
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setFullName((prev) => prev || (data.user.user_metadata?.full_name as string) || '');
-        setEmail(data.user.email || '');
-        if (data.user.email_confirmed_at) {
-          setStep('RESTAURANT');
-        } else {
-          setStep('VERIFY_EMAIL');
-        }
+    // Read the session already stored by the auth callback instead of making
+    // another network request to Supabase just to initialise this form.
+    // The registration API still verifies the user and confirmation server-side.
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user) {
+        setFullName((prev) => prev || (user.user_metadata?.full_name as string) || '');
+        setEmail(user.email || '');
+        setStep(user.email_confirmed_at ? 'RESTAURANT' : 'VERIFY_EMAIL');
       }
     });
   }, []);
@@ -160,8 +160,7 @@ export default function RegisterPage() {
         return;
       }
       toast({ title: 'Restaurant workspace created', kind: 'success' });
-      router.push(json.redirectTo || '/admin');
-      router.refresh();
+      router.replace(json.redirectTo || '/admin');
     } catch {
       setError('Network error while creating restaurant.');
     } finally {
@@ -192,7 +191,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'ACCOUNT' && (
-            <form onSubmit={handleAccountSignup} className="space-y-4">
+            <form onSubmit={handleAccountSignup} className="auth-step-enter space-y-4">
               <Input
                 label="Owner full name"
                 required
@@ -224,7 +223,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'VERIFY_EMAIL' && (
-            <div className="space-y-4 text-center py-4">
+            <div className="auth-step-enter space-y-4 text-center py-4">
               <Mail className="mx-auto h-10 w-10 text-[#c2410c]" strokeWidth={1.75} />
               <h2 className="text-lg font-medium text-[#171717]">Verify your email address</h2>
               <p className="text-sm text-[#525252]">
@@ -256,7 +255,7 @@ export default function RegisterPage() {
           )}
 
           {step === 'RESTAURANT' && (
-            <form onSubmit={handleCreateRestaurant} className="space-y-4">
+            <form onSubmit={handleCreateRestaurant} className="auth-step-enter space-y-4">
               <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>Verified owner account: {email}</span>

@@ -40,7 +40,7 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-2 text-center leading-snug font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c]/40 active:scale-[0.98] disabled:cursor-not-allowed',
+        'inline-flex shrink-0 items-center justify-center gap-2 text-center leading-snug font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c]/40 active:scale-[0.98] disabled:cursor-not-allowed',
         variants,
         sizes,
         className
