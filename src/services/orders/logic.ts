@@ -36,6 +36,23 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   CANCELLED: 'Cancelled',
 };
 
+// A READY ticket is still waiting to be served, so it belongs to the active
+// KDS view only. History starts once the order leaves the pass (SERVED) or
+// is cancelled; keeping READY out of history stops the same ticket showing
+// in both views at once.
+export const KITCHEN_ACTIVE_STATUSES: readonly OrderStatus[] = [
+  'PLACED',
+  'ACCEPTED',
+  'PREPARING',
+  'READY',
+];
+
+export const KITCHEN_HISTORY_STATUSES: readonly OrderStatus[] = [
+  'SERVED',
+  'COMPLETED',
+  'CANCELLED',
+];
+
 export const ALLOWED_ORDER_TRANSITIONS: Record<
   OrderStatus,
   Partial<Record<OrderStatus, readonly MemberRole[]>>
