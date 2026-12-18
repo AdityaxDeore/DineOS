@@ -236,3 +236,36 @@ export function analyticsCsvFilename(rangeLabel: string, exportedAt = new Date()
     : exportedAt.toISOString().slice(0, 10);
   return `dineos-analytics-${safeRange}-${day}.csv`;
 }
+
+/**
+ * Analytics data tagged with the range it was actually loaded for. Keeping
+ * the range with the data (instead of trusting the currently selected range)
+ * is what stops a failed reload from exporting the previous range's numbers
+ * under the new range's name.
+ */
+export interface LoadedAnalytics<T> {
+  range: string;
+  data: T;
+}
+
+/**
+ * Apply a load result: success replaces the tagged data, failure (non-OK
+ * response or a thrown fetch) keeps the previous data for display but leaves
+ * its old range tag untouched, so it stays un-exportable for the new range.
+ */
+export function applyAnalyticsLoadResult<T>(
+  previous: LoadedAnalytics<T> | null,
+  requestedRange: string,
+  result: { ok: true; data: T } | { ok: false }
+): LoadedAnalytics<T> | null {
+  return result.ok ? { range: requestedRange, data: result.data } : previous;
+}
+
+/** Export is only allowed for data that loaded successfully for this range. */
+export function canExportAnalytics<T>(
+  loaded: LoadedAnalytics<T> | null,
+  selectedRange: string,
+  loading: boolean
+): loaded is LoadedAnalytics<T> {
+  return !loading && loaded !== null && loaded.range === selectedRange;
+}

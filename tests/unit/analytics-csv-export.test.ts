@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   aggregateRestaurantAnalytics,
   analyticsCsvFilename,
+  applyAnalyticsLoadResult,
   buildAnalyticsCsv,
+  canExportAnalytics,
 } from '@/services/analytics/logic';
 
 const emptyReport = () =>
@@ -80,6 +82,39 @@ describe('buildAnalyticsCsv', () => {
     const csv = buildAnalyticsCsv(report, 'today');
     expect(csv).toContain('"Thali, ""special""\nlarge",1,1.00');
     expect(csv).toContain("'=2+2,1,1.00");
+  });
+});
+
+describe('stale analytics export guard', () => {
+  it('blocks export when the new range fails to load', () => {
+    const report = emptyReport();
+    // 7d loads fine and is exportable.
+    let loaded = applyAnalyticsLoadResult(null, '7d', { ok: true, data: report });
+    expect(canExportAnalytics(loaded, '7d', false)).toBe(true);
+
+    // Switching to 30d: not exportable while loading…
+    expect(canExportAnalytics(loaded, '30d', true)).toBe(false);
+
+    // …and still not exportable after the 30d request fails (non-OK or
+    // thrown fetch both land here), even though loading is done and the
+    // old 7d data is still on screen.
+    loaded = applyAnalyticsLoadResult(loaded, '30d', { ok: false });
+    expect(loaded?.range).toBe('7d');
+    expect(canExportAnalytics(loaded, '30d', false)).toBe(false);
+
+    // The retained data is still honestly exportable as 7d, and a later
+    // successful 30d load unlocks 30d export with the new data.
+    expect(canExportAnalytics(loaded, '7d', false)).toBe(true);
+    loaded = applyAnalyticsLoadResult(loaded, '30d', { ok: true, data: report });
+    expect(canExportAnalytics(loaded, '30d', false)).toBe(true);
+    expect(canExportAnalytics(loaded, '7d', false)).toBe(false);
+  });
+
+  it('blocks export before anything has loaded', () => {
+    expect(canExportAnalytics(null, '7d', false)).toBe(false);
+    const loaded = applyAnalyticsLoadResult(null, '7d', { ok: false });
+    expect(loaded).toBeNull();
+    expect(canExportAnalytics(loaded, '7d', false)).toBe(false);
   });
 });
 
