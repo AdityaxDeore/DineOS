@@ -31,6 +31,27 @@ describe('sortKitchenTickets', () => {
     expect(ids(sortKitchenTickets(tickets, 'longest-waiting'))).toEqual(['d', 'a', 'b', 'c']);
   });
 
+  it('breaks same-timestamp, same-order-number ties by id', () => {
+    const sameSlot = [
+      ticket('ticket-c', 101, '2026-12-18T10:00:00.000Z'),
+      ticket('ticket-a', 101, '2026-12-18T10:00:00.000Z'),
+      ticket('ticket-b', 101, '2026-12-18T10:00:00.000Z'),
+    ];
+    for (const mode of ['oldest', 'newest', 'longest-waiting'] as const) {
+      expect(ids(sortKitchenTickets(sameSlot, mode))).toEqual([
+        'ticket-a',
+        'ticket-b',
+        'ticket-c',
+      ]);
+      // Input order shouldn't matter — reversed input, same result.
+      expect(ids(sortKitchenTickets([...sameSlot].reverse(), mode))).toEqual([
+        'ticket-a',
+        'ticket-b',
+        'ticket-c',
+      ]);
+    }
+  });
+
   it('does not mutate the input or change ticket status/order data', () => {
     const before = ids(tickets);
     const sorted = sortKitchenTickets(tickets, 'newest');
