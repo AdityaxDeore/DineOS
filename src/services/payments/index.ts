@@ -26,6 +26,7 @@ import {
   calculateCustomSplit,
   calculateEqualSplit,
   calculateItemBasedSplit,
+  validateSplitParticipantForOrder,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '@/services/payments/logic';
@@ -333,6 +334,43 @@ export async function createRazorpayCheckoutOrder(
       'rzpCreateFindParticipant'
     );
     if (!partRow) throw new DomainError('Split participant not found.', 404);
+
+    // The participant must belong to a bill split of *this* order, not just
+    // to this restaurant — otherwise a share from another order's split
+    // could be paid against (and recorded on) the wrong order. Validate
+    // before creating any Razorpay order or payment record, and before
+    // revealing the share's paid status.
+    const splitRow = unwrapMaybe(
+      await db
+        .from('bill_splits')
+        .select('id, restaurant_id, order_id, status')
+        .eq('id', partRow.bill_split_id)
+        .eq('restaurant_id', restaurant.id)
+        .maybeSingle<Pick<DbBillSplitRow, 'id' | 'restaurant_id' | 'order_id' | 'status'>>(),
+      'rzpCreateFindParticipantBillSplit'
+    );
+    const validation = validateSplitParticipantForOrder(
+      { restaurantId: partRow.restaurant_id, billSplitId: partRow.bill_split_id },
+      splitRow
+        ? {
+            id: splitRow.id,
+            restaurantId: splitRow.restaurant_id,
+            orderId: splitRow.order_id,
+            status: splitRow.status,
+          }
+        : null,
+      { id: order.id, restaurantId: restaurant.id }
+    );
+    if (!validation.ok) {
+      if (validation.reason === 'missing-bill-split') {
+        throw new DomainError('Bill split not found.', 404);
+      }
+      if (validation.reason === 'cancelled-bill-split') {
+        throw new DomainError('This bill split has been cancelled.', 409);
+      }
+      throw new DomainError('This split participant does not belong to this order.', 409);
+    }
+
     if (partRow.payment_status === 'SUCCESS') {
       throw new DomainError('This participant share is already paid.', 409);
     }
