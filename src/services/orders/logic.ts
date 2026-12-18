@@ -326,6 +326,36 @@ export function projectOrderForKitchen(
   };
 }
 
+
+export type KitchenTicketSortMode = 'oldest' | 'newest' | 'longest-waiting';
+
+/**
+ * Display-only ordering for kitchen tickets. Never mutates the input or any
+ * stored order data, and ties always break the same way (order number, then
+ * id) so tickets don't jump around between realtime refreshes.
+ * - oldest: purely chronological, whatever the status
+ * - newest: reverse chronological
+ * - longest-waiting: overdue tickets first, then longest waiting
+ */
+export function sortKitchenTickets<T extends Pick<KitchenProjectedTicket, 'id' | 'orderNumber' | 'createdAt' | 'isOverdue'>>(
+  tickets: readonly T[],
+  mode: KitchenTicketSortMode
+): T[] {
+  const createdMs = (t: T) => {
+    const ms = new Date(t.createdAt).getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  const tieBreak = (a: T, b: T) =>
+    a.orderNumber - b.orderNumber || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return [...tickets].sort((a, b) => {
+    if (mode === 'longest-waiting' && a.isOverdue !== b.isOverdue) {
+      return a.isOverdue ? -1 : 1;
+    }
+    const byTime = mode === 'newest' ? createdMs(b) - createdMs(a) : createdMs(a) - createdMs(b);
+    return byTime || tieBreak(a, b);
+  });
+}
+
 export function validateCashConfirmationEligibility(
   order: { status: OrderStatus; paymentStatus: PaymentStatus; totalAmountPaise: number },
   existingSuccessPaise: number,

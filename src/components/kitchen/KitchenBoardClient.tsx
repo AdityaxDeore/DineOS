@@ -15,7 +15,12 @@ import {
 import { useToast } from '@/components/ui/Toast';
 import { useRestaurantRealtime } from '@/hooks/useRestaurantRealtime';
 import { cn, formatDateTime } from '@/lib/utils';
-import type { KitchenProjectedTicket, OrderStatus } from '@/services/orders/logic';
+import {
+  sortKitchenTickets,
+  type KitchenProjectedTicket,
+  type KitchenTicketSortMode,
+  type OrderStatus,
+} from '@/services/orders/logic';
 
 interface StockAlertRow {
   id: string;
@@ -73,6 +78,7 @@ export function KitchenBoardClient({
   const [overdueThreshold, setOverdueThreshold] = useState(15);
   const [stockAlerts, setStockAlerts] = useState<StockAlertRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [sortMode, setSortMode] = useState<KitchenTicketSortMode>('oldest');
   const [search, setSearch] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -153,7 +159,7 @@ export function KitchenBoardClient({
 
   const filteredTickets = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return tickets.filter((t) => {
+    const visible = tickets.filter((t) => {
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
       if (
         q &&
@@ -165,7 +171,8 @@ export function KitchenBoardClient({
       }
       return true;
     });
-  }, [search, statusFilter, tickets]);
+    return sortKitchenTickets(visible, sortMode);
+  }, [search, sortMode, statusFilter, tickets]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { ALL: tickets.length };
@@ -295,6 +302,23 @@ export function KitchenBoardClient({
               {tab.label}
             </button>
           ))}
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <label htmlFor="kds-sort" className="text-xs font-medium text-[#a1a1a6]">
+            Sort
+          </label>
+          <select
+            id="kds-sort"
+            aria-label="Sort kitchen tickets"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as KitchenTicketSortMode)}
+            className="h-10 rounded-lg border border-white/15 bg-[#19191b] px-2.5 text-xs text-white focus:border-[#c2410c] focus:outline-none"
+          >
+            <option value="oldest">Oldest first</option>
+            <option value="newest">Newest first</option>
+            <option value="longest-waiting">Longest waiting (overdue first)</option>
+          </select>
         </div>
 
         <div className="relative w-full sm:w-64">
