@@ -17,7 +17,15 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const actor = await requireRestaurantAccess(['OWNER', 'MANAGER'], PERMISSIONS.MENU_MANAGE);
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Request body must be valid JSON.' },
+        { status: 400 }
+      );
+    }
     const item = await createMenuItem(actor, body, getClientIp(request));
     return NextResponse.json({ item }, { status: 201 });
   } catch (err) {
