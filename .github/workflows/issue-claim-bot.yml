@@ -101,18 +101,18 @@ jobs:
               if (assignees.includes(actor) || (hasClaimLabel && fallbackClaimant === actor)) {
                 await github.rest.issues.createComment({
                   owner, repo, issue_number,
-                  body: `@\${actor}, this issue is already claimed by you. You're good to go!`
+                  body: `@${actor}, this issue is already claimed by you. You're good to go!`
                 });
                 return;
               }
 
               if (assignees.length > 0 || hasClaimLabel) {
                 const ownerText = assignees.length
-                  ? assignees.map(name => `@\${name}`).join(", ")
-                  : fallbackClaimant ? `@\${fallbackClaimant}` : "another contributor";
+                  ? assignees.map(name => `@${name}`).join(", ")
+                  : fallbackClaimant ? `@${fallbackClaimant}` : "another contributor";
                 await github.rest.issues.createComment({
                   owner, repo, issue_number,
-                  body: `This issue is already claimed by \${ownerText}. Please choose another issue or ask a maintainer if the claim is stale.`
+                  body: `This issue is already claimed by ${ownerText}. Please choose another issue or ask a maintainer if the claim is stale.`
                 });
                 return;
               }
@@ -123,7 +123,7 @@ jobs:
                 });
                 await github.rest.issues.createComment({
                   owner, repo, issue_number,
-                  body: `Successfully assigned this issue to @\${actor}. Happy contributing! 🎉`
+                  body: `Successfully assigned this issue to @${actor}. Happy contributing! 🎉`
                 });
               } catch (error) {
                 if (error.status !== 422) throw error;
@@ -135,7 +135,7 @@ jobs:
                 });
                 await github.rest.issues.createComment({
                   owner, repo, issue_number,
-                  body: `@\${actor}, GitHub doesn't allow me to add you as an assignee, so I've reserved this issue for you with the \`claimed\` label. Please proceed!\n\n<!-- dineos-claim:\${actor} -->`
+                  body: `@${actor}, GitHub doesn't allow me to add you as an assignee, so I've reserved this issue for you with the \`claimed\` label. Please proceed!\n\n<!-- dineos-claim:${actor} -->`
                 });
               }
               return;
@@ -147,7 +147,7 @@ jobs:
             if (!isAssigned && !isFallbackClaimant && !maintainer) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number,
-                body: `@\${actor}, you can only release your own claim. Ask a maintainer if this issue needs to be freed up.`
+                body: `@${actor}, you can only release your own claim. Ask a maintainer if this issue needs to be freed up.`
               });
               return;
             }
@@ -155,6 +155,10 @@ jobs:
             if (isAssigned) {
               await github.rest.issues.removeAssignees({
                 owner, repo, issue_number, assignees: [actor]
+              });
+            } else if (maintainer && assignees.length > 0) {
+              await github.rest.issues.removeAssignees({
+                owner, repo, issue_number, assignees
               });
             }
             if (hasClaimLabel && (isFallbackClaimant || maintainer)) {
@@ -164,5 +168,5 @@ jobs:
             }
             await github.rest.issues.createComment({
               owner, repo, issue_number,
-              body: `The claim has been released by @\${actor}. This issue is available for someone else to pick up.`
+              body: `The claim has been released by @${actor}. This issue is available for someone else to pick up.`
             });
