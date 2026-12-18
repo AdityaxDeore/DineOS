@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { createRealtimePollingController } from './realtime-polling';
 
 export type RealtimeConnectionMode = 'LIVE' | 'RECONNECTING' | 'POLLING';
 
@@ -12,7 +13,7 @@ interface UseRestaurantRealtimeOptions {
   enabled?: boolean;
   enableRealtime?: boolean;
   pollIntervalMs?: number;
-  onChange: () => void;
+  onChange: () => void | Promise<void>;
 }
 
 export function useRestaurantRealtime({
@@ -36,20 +37,27 @@ export function useRestaurantRealtime({
   useEffect(() => {
     if (!enabled) return;
 
+    const realtimeAttempted = enableRealtime && isSupabaseConfigured();
+
+    // Polling only runs while realtime is not healthy; the controller
+    // also serialises refreshes so polls and realtime events cannot
+    // overlap and land out of order.
+    const polling = createRealtimePollingController({
+      pollIntervalMs,
+      realtimeEnabled: realtimeAttempted,
+      onRefresh: () => onChangeRef.current(),
+    });
+
     const triggerDebounced = () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
-        onChangeRef.current();
+        polling.requestRefresh();
       }, 300);
     };
 
-    const pollTimer = setInterval(() => {
-      onChangeRef.current();
-    }, pollIntervalMs);
-
     let cleanupRealtime: (() => void) | undefined;
 
-    if (enableRealtime && isSupabaseConfigured()) {
+    if (realtimeAttempted) {
       try {
         const supabase = createClient();
         const channel = supabase.channel(channelName);
@@ -70,6 +78,7 @@ export function useRestaurantRealtime({
         }
 
         channel.subscribe((status) => {
+          polling.handleChannelStatus(status);
           if (status === 'SUBSCRIBED') {
             setConnectionMode('LIVE');
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -83,12 +92,13 @@ export function useRestaurantRealtime({
           supabase.removeChannel(channel);
         };
       } catch {
-        // Initial connectionMode is already 'POLLING'
+        // Realtime setup failed: the polling fallback is already
+        // running and connectionMode is already 'POLLING'.
       }
     }
 
     return () => {
-      clearInterval(pollTimer);
+      polling.dispose();
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (cleanupRealtime) cleanupRealtime();
     };
