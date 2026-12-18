@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Badge, Card, EmptyState, Spinner } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
+import { analyticsCsvFilename, buildAnalyticsCsv } from '@/services/analytics/logic';
 
 interface AnalyticsData {
   verifiedRevenuePaise: number;
@@ -40,6 +41,19 @@ export default function AdminAnalyticsPage() {
     }
   }, []);
 
+  const exportCsv = () => {
+    if (!analytics) return;
+    const blob = new Blob([buildAnalyticsCsv(analytics, range)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = analyticsCsvFilename(range);
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   useEffect(() => {
     const t = setTimeout(() => void loadAnalytics(range), 0);
     return () => clearTimeout(t);
@@ -60,26 +74,36 @@ export default function AdminAnalyticsPage() {
           </p>
         </div>
 
-        <div className="flex gap-1.5 rounded-lg bg-[#f4f4f5] p-1">
-          {(
-            [
-              { id: 'today', label: 'Today' },
-              { id: '7d', label: '7 days' },
-              { id: '30d', label: '30 days' },
-              { id: '90d', label: '90 days' },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRange(r.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                range === r.id ? 'bg-white text-[#171717] shadow-xs' : 'text-[#525252]'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={!analytics || loading}
+            className="rounded-lg border border-[#171717]/10 bg-white px-3 py-1.5 text-xs font-medium text-[#171717] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+          <div className="flex gap-1.5 rounded-lg bg-[#f4f4f5] p-1">
+            {(
+              [
+                { id: 'today', label: 'Today' },
+                { id: '7d', label: '7 days' },
+                { id: '30d', label: '30 days' },
+                { id: '90d', label: '90 days' },
+              ] as const
+            ).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRange(r.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  range === r.id ? 'bg-white text-[#171717] shadow-xs' : 'text-[#525252]'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

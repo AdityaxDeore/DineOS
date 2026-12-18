@@ -163,3 +163,76 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
     categoryPerformance,
   };
 }
+
+export type AnalyticsReport = ReturnType<typeof aggregateRestaurantAnalytics>;
+
+// Quote when needed, and neutralise leading =/+/-/@ so a dish or category
+// name can't turn into a spreadsheet formula when the file is opened.
+function csvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+const csvRow = (cells: Array<string | number | null | undefined>) => cells.map(csvCell).join(',');
+// Money stays as plain 2dp rupees (from the source paise), not the formatted
+// display string, so spreadsheets can sum it.
+const rupees = (paise: number) => (paise / 100).toFixed(2);
+
+/**
+ * CSV for the analytics report the dashboard is already showing, so the
+ * export inherits the active date range and restaurant scope of that fetch.
+ * Empty sections still emit their headers instead of erroring.
+ */
+export function buildAnalyticsCsv(report: AnalyticsReport, rangeLabel: string): string {
+  const lines: string[] = [
+    csvRow(['DineOS analytics export']),
+    csvRow(['Range', rangeLabel]),
+    '',
+    csvRow(['Summary']),
+    csvRow(['Metric', 'Value']),
+    csvRow(['Verified revenue (INR)', rupees(report.verifiedRevenuePaise)]),
+    csvRow(['Total orders', report.totalOrders]),
+    csvRow(['Valid orders', report.validOrdersCount]),
+    csvRow(['Completed orders', report.completedOrders]),
+    csvRow(['Cancelled orders', report.cancelledOrders]),
+    csvRow(['Average order value (INR)', rupees(report.averageOrderValuePaise)]),
+    csvRow(['Pending orders', report.pendingOrdersCount]),
+    csvRow(['Pending payments', report.pendingPaymentsCount]),
+    csvRow(['Pending payments amount (INR)', rupees(report.pendingPaymentsAmountPaise)]),
+    csvRow(['Low-stock items', report.lowStockCount]),
+    csvRow(['Average rating', report.averageRating]),
+    csvRow(['Feedback count', report.feedbackCount]),
+    '',
+    csvRow(['Revenue and orders by day']),
+    csvRow(['Date', 'Revenue (INR)', 'Orders']),
+    ...report.seriesOverTime.map((d) => csvRow([d.date, rupees(d.revenuePaise), d.ordersCount])),
+    '',
+    csvRow(['Payment methods']),
+    csvRow(['Method', 'Count', 'Amount (INR)']),
+    ...report.paymentMethodDistribution.map((m) => csvRow([m.method, m.count, rupees(m.amountPaise)])),
+    '',
+    csvRow(['Popular menu items']),
+    csvRow(['Item', 'Quantity', 'Sales (INR)']),
+    ...report.popularMenuItems.map((i) => csvRow([i.name, i.quantity, rupees(i.revenuePaise)])),
+    '',
+    csvRow(['Category performance']),
+    csvRow(['Category', 'Units', 'Sales (INR)']),
+    ...report.categoryPerformance.map((c) => csvRow([c.category, c.quantity, rupees(c.revenuePaise)])),
+    '',
+    csvRow(['Peak hours']),
+    csvRow(['Hour', 'Orders']),
+    ...report.peakHours.map((h) => csvRow([h.hour, h.orders])),
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function analyticsCsvFilename(rangeLabel: string, exportedAt = new Date()): string {
+  const safeRange =
+    rangeLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'report';
+  const day = Number.isNaN(exportedAt.getTime())
+    ? 'export'
+    : exportedAt.toISOString().slice(0, 10);
+  return `dineos-analytics-${safeRange}-${day}.csv`;
+}
