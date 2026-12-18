@@ -112,8 +112,7 @@ function LoginFormContent() {
         !json.requiresSelection && nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
           ? nextPath
           : json.redirectTo;
-      router.push(target);
-      router.refresh();
+      router.replace(target);
     } catch {
       setError('Network error while signing in.');
     } finally {
@@ -201,8 +200,7 @@ function LoginFormContent() {
         return;
       }
       toast({ title: 'Terminal session unlocked', kind: 'success' });
-      router.push(json.redirectTo || '/staff');
-      router.refresh();
+      router.replace(json.redirectTo || '/staff');
     } catch {
       setError('Network error verifying PIN.');
     } finally {
