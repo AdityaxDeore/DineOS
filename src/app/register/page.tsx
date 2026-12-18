@@ -54,15 +54,15 @@ export default function RegisterPage() {
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setFullName((prev) => prev || (data.user.user_metadata?.full_name as string) || '');
-        setEmail(data.user.email || '');
-        if (data.user.email_confirmed_at) {
-          setStep('RESTAURANT');
-        } else {
-          setStep('VERIFY_EMAIL');
-        }
+    // Read the session already stored by the auth callback instead of making
+    // another network request to Supabase just to initialise this form.
+    // The registration API still verifies the user and confirmation server-side.
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user) {
+        setFullName((prev) => prev || (user.user_metadata?.full_name as string) || '');
+        setEmail(user.email || '');
+        setStep(user.email_confirmed_at ? 'RESTAURANT' : 'VERIFY_EMAIL');
       }
     });
   }, []);
