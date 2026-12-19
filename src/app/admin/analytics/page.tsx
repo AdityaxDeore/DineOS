@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Card, EmptyState, Spinner } from '@/components/ui/primitives';
 import { formatINR } from '@/lib/utils';
 import {
@@ -59,7 +59,12 @@ export default function AdminAnalyticsPage() {
   const analytics = loaded?.data ?? null;
   const exportable = canExportAnalytics(loaded, selectionKey, loading);
 
+  const loadSeqRef = useRef(0);
+
   const loadAnalytics = useCallback(async (selectedRange: string) => {
+    // Only the latest request may update the page: a slow earlier
+    // response must not show its numbers under the new range's label.
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const query = selectedRange.startsWith('custom:')
@@ -67,6 +72,7 @@ export default function AdminAnalyticsPage() {
         : `range=${selectedRange}`;
       const res = await fetch(`/api/admin/analytics?${query}`, { cache: 'no-store' });
       const json = res.ok ? await res.json() : null;
+      if (seq !== loadSeqRef.current) return;
       setLoaded((prev) =>
         applyAnalyticsLoadResult(
           prev,
@@ -75,9 +81,11 @@ export default function AdminAnalyticsPage() {
         )
       );
     } catch {
-      setLoaded((prev) => applyAnalyticsLoadResult(prev, selectedRange, { ok: false }));
+      if (seq === loadSeqRef.current) {
+        setLoaded((prev) => applyAnalyticsLoadResult(prev, selectedRange, { ok: false }));
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 

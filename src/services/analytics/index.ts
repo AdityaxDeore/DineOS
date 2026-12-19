@@ -1,7 +1,11 @@
 import 'server-only';
 import { requireSupabaseDb, throwSupabaseError, unwrapList } from '@/lib/db';
 import { mapOrder, mapOrderItem, mapPayment } from '@/lib/supabase/mappers';
-import { aggregateRestaurantAnalytics, isValidTimeZone } from '@/services/analytics/logic';
+import {
+  aggregateRestaurantAnalytics,
+  isValidTimeZone,
+  resolveAnalyticsRange,
+} from '@/services/analytics/logic';
 import type {
   DbInventoryRow,
   DbMenuCategoryRow,
@@ -140,12 +144,16 @@ export async function getRestaurantAnalytics(
 
 export async function getAdminOverviewMetrics(restaurantId: string) {
   const db = requireSupabaseDb();
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-  const now = new Date();
+  // "Today" is the restaurant-local day, same as the analytics presets —
+  // server-local midnight would count a different window than the
+  // timezone-grouped buckets inside getRestaurantAnalytics.
+  const timeZone = await getRestaurantTimeZone(restaurantId);
+  const today = resolveAnalyticsRange({ range: 'today' }, { timeZone });
+  if (!today.ok) throw new Error(today.error); // 'today' preset cannot fail
+  const { from, to } = today.range;
 
   const [todayAnalytics, activeSessionsRes, activeTablesRes] = await Promise.all([
-    getRestaurantAnalytics(restaurantId, { from: startOfDay, to: now }),
+    getRestaurantAnalytics(restaurantId, { from, to, timeZone }),
     db
       .from('table_sessions')
       .select('id', { count: 'exact', head: true })

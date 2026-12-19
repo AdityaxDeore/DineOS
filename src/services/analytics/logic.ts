@@ -42,10 +42,27 @@ export interface AnalyticsInput {
   timeZone?: string;
 }
 
+// Intl formatters are expensive to construct and aggregation calls these
+// per order/payment row, so cache one formatter per timezone.
+const hourFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateOnlyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function cachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = cache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone });
+    cache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /** Hour of day (0-23) of `instant` in `timeZone`. */
 export function hourInTimeZone(instant: Date, timeZone: string): number {
-  const hour = new Intl.DateTimeFormat('en-US', {
-    timeZone,
+  const hour = cachedFormatter(hourFormatters, timeZone, {
     hour: '2-digit',
     hourCycle: 'h23',
   }).format(instant);
@@ -378,8 +395,7 @@ export function startOfDayInTimeZone(dateOnly: string, timeZone: string): Date {
 /** Calendar date (YYYY-MM-DD) of `instant` in `timeZone`. */
 export function dateOnlyInTimeZone(instant: Date, timeZone: string): string {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
+    cachedFormatter(dateOnlyFormatters, timeZone, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -443,8 +459,9 @@ export function resolveAnalyticsRange(
     options.timeZone && isValidTimeZone(options.timeZone) ? options.timeZone : 'Asia/Kolkata';
   const fromParam = params.from?.trim() || null;
   const toParam = params.to?.trim() || null;
+  const rangeParam = params.range?.trim() || null;
 
-  if (fromParam || toParam || params.range === 'custom') {
+  if (fromParam || toParam || rangeParam === 'custom') {
     if (!fromParam || !toParam) {
       return { ok: false, error: 'Custom range needs both from and to dates (YYYY-MM-DD).' };
     }
@@ -465,9 +482,9 @@ export function resolveAnalyticsRange(
     };
   }
 
-  const preset = (params.range?.trim() || '7d') as AnalyticsPreset;
+  const preset = (rangeParam || '7d') as AnalyticsPreset;
   if (!ANALYTICS_PRESETS.includes(preset)) {
-    return { ok: false, error: `Unknown analytics range "${params.range}".` };
+    return { ok: false, error: `Unknown analytics range "${rangeParam}".` };
   }
   let from: Date;
   if (preset === 'today') {

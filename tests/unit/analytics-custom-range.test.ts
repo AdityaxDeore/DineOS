@@ -24,6 +24,9 @@ describe('validateCustomRange', () => {
   it('rejects ranges longer than a year', () => {
     expect(validateCustomRange('2025-01-01', '2026-12-31')).toMatch(/366/);
     expect(validateCustomRange('2026-01-01', '2026-12-31')).toBeNull();
+    // Exactly 366 inclusive days (leap year) is allowed, one more is not.
+    expect(validateCustomRange('2024-01-01', '2024-12-31')).toBeNull();
+    expect(validateCustomRange('2024-01-01', '2025-01-01')).toMatch(/366/);
   });
 });
 
@@ -48,7 +51,7 @@ describe('resolveAnalyticsRange custom', () => {
     expect(result.range.from.toISOString()).toBe('2026-11-30T18:30:00.000Z');
     expect(result.range.to.toISOString()).toBe('2026-12-07T18:29:59.999Z');
     expect(result.range.preset).toBe('custom');
-    expect(result.range.label).toContain('2026');
+    expect(result.range.label).toBe('1 Dec 2026 – 7 Dec 2026');
   });
 
   it('handles a DST timezone boundary', () => {
@@ -60,6 +63,33 @@ describe('resolveAnalyticsRange custom', () => {
     expect(startOfDayInTimeZone('2026-11-02', 'America/New_York').toISOString()).toBe(
       '2026-11-02T05:00:00.000Z'
     );
+    // Spring forward 8 Mar 2026: midnight is still EST (UTC-5), the next
+    // midnight is EDT (UTC-4), so that local day is 23 hours long.
+    expect(startOfDayInTimeZone('2026-03-08', 'America/New_York').toISOString()).toBe(
+      '2026-03-08T05:00:00.000Z'
+    );
+    expect(startOfDayInTimeZone('2026-03-09', 'America/New_York').toISOString()).toBe(
+      '2026-03-09T04:00:00.000Z'
+    );
+  });
+
+  it('a single-day custom range spans exactly that local day', () => {
+    const result = resolveAnalyticsRange(
+      { range: 'custom', from: '2026-12-01', to: '2026-12-01' },
+      { timeZone: 'Asia/Kolkata' }
+    );
+    expect(result.ok && result.range.from.toISOString()).toBe('2026-11-30T18:30:00.000Z');
+    expect(result.ok && result.range.to.toISOString()).toBe('2026-12-01T18:29:59.999Z');
+  });
+
+  it('trims whitespace around the range param like from/to', () => {
+    const custom = resolveAnalyticsRange(
+      { range: ' custom ', from: '2026-12-01', to: '2026-12-01' },
+      { timeZone: 'Asia/Kolkata' }
+    );
+    expect(custom.ok && custom.range.preset).toBe('custom');
+    const preset = resolveAnalyticsRange({ range: ' 30d ' });
+    expect(preset.ok && preset.range.preset).toBe('30d');
   });
 
   it('errors instead of silently falling back', () => {
