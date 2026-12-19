@@ -3,6 +3,7 @@ import type { ActiveMembershipContext } from '@/lib/auth/session';
 import { DomainError } from '@/lib/errors';
 import { createMenuItem, listAdminMenuAndCategories, updateMenuItem } from './index';
 import {
+  MENU_CSV_MAX_BYTES,
   buildMenuCsv,
   buildMenuCsvTemplate,
   menuCsvFilename,
@@ -11,8 +12,7 @@ import {
   type MenuCsvRowResult,
 } from './csv';
 
-/** Reject oversized uploads before parsing (500 rows fit comfortably). */
-export const MENU_CSV_MAX_BYTES = 1_000_000;
+export { MENU_CSV_MAX_BYTES };
 
 export interface MenuCsvDownload {
   filename: string;

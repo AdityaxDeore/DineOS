@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/Toast';
+import { MENU_CSV_MAX_BYTES } from '@/services/menu/csv';
 
 interface PreviewRow {
   row: number;
@@ -48,7 +49,13 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
   const [busy, setBusy] = useState<'preview' | 'apply' | null>(null);
 
   const download = async (kind: 'template' | 'export') => {
-    const res = await fetch(`/api/admin/menu/csv?download=${kind}`, { cache: 'no-store' });
+    let res: Response;
+    try {
+      res = await fetch(`/api/admin/menu/csv?download=${kind}`, { cache: 'no-store' });
+    } catch {
+      toast({ title: 'Download failed', msg: 'Network error, please try again.', kind: 'error' });
+      return;
+    }
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       toast({ title: 'Download failed', msg: json.error || 'Please try again.', kind: 'error' });
@@ -91,6 +98,8 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
         });
         await onImported();
       }
+    } catch {
+      toast({ title: 'CSV import failed', msg: 'Network error, please try again.', kind: 'error' });
     } finally {
       setBusy(null);
     }
@@ -98,8 +107,23 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    // Same cap the server enforces, checked before reading the file into
+    // memory so a huge pick can't freeze the tab.
+    if (file.size > MENU_CSV_MAX_BYTES) {
+      toast({
+        title: 'CSV file is too large',
+        msg: 'Import at most 500 dishes (1 MB) at a time.',
+        kind: 'error',
+      });
+      return;
+    }
+    try {
+      setCsvText(await file.text());
+    } catch {
+      toast({ title: 'Could not read that file', msg: 'Please try again.', kind: 'error' });
+      return;
+    }
     setFileName(file.name);
-    setCsvText(await file.text());
     setPreview(null);
     setReport(null);
   };
@@ -122,11 +146,11 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => void download('template')}>
+          <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void download('template')}>
             <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
             Template
           </Button>
-          <Button size="sm" variant="outline" onClick={() => void download('export')}>
+          <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void download('export')}>
             <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
             Export menu
           </Button>
@@ -142,14 +166,14 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
           className="hidden"
           onChange={(e) => void onFile(e.target.files?.[0])}
         />
-        <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
+        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => fileInputRef.current?.click()}>
           <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
           Choose CSV file
         </Button>
         {fileName && <span className="text-xs text-[#525252]">{fileName}</span>}
         <Button
           size="sm"
-          disabled={!csvText}
+          disabled={!csvText || busy !== null}
           loading={busy === 'preview'}
           onClick={() => void post('preview')}
         >
@@ -159,7 +183,7 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
           <Button
             size="sm"
             variant="dark"
-            disabled={writable === 0}
+            disabled={writable === 0 || busy !== null}
             loading={busy === 'apply'}
             onClick={() => void post('apply')}
           >

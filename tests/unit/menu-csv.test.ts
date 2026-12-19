@@ -204,3 +204,84 @@ describe('previewMenuCsvImport validation', () => {
     expect(preview.rows[0].errors[0]).toMatch(/Too many rows: 501/);
   });
 });
+
+describe('previewMenuCsvImport edge cases', () => {
+  it('row numbers are physical file lines, past blank lines and multi-line cells', () => {
+    const csv = [
+      header, // line 1
+      '', // line 2 (blank spacer)
+      row({ category: 'Mains', name: 'Good Dish', price_inr: '100' }), // line 3
+      // lines 4-5: quoted description spanning two physical lines
+      `${row({ category: 'Mains', name: 'Multi Dish', price_inr: '100' }).replace(
+        ',,',
+        ',"line one\nline two",'
+      )}`,
+      row({ category: 'Mains', name: 'Bad Dish', price_inr: 'oops' }), // line 6
+    ].join('\n');
+    const preview = previewMenuCsvImport(csv, categories, []);
+    expect(preview.rows.map((r) => r.row)).toEqual([3, 4, 6]);
+    expect(preview.rows[2].action).toBe('error');
+  });
+
+  it('rejects duplicate header columns instead of silently using the last one', () => {
+    const csv = 'category,name,name,price_inr\nMains,First,Second,100';
+    const preview = previewMenuCsvImport(csv, categories, []);
+    expect(preview.rows[0].errors[0]).toMatch(/Duplicate column\(s\): name/);
+  });
+
+  it('an update cannot rename a dish onto a different existing dish', () => {
+    const other = { ...existingItem, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Hara Kebab' };
+    const csv = [
+      header,
+      row({ item_id: existingItem.id, category: 'Starters', name: 'Hara Kebab', price_inr: '249' }),
+    ].join('\n');
+    const preview = previewMenuCsvImport(csv, categories, [existingItem, other]);
+    expect(preview.rows[0].action).toBe('error');
+    expect(preview.rows[0].errors.join(' ')).toMatch(/different dish/);
+    // Keeping its own name is still a clean update.
+    const own = previewMenuCsvImport(
+      [header, row({ item_id: existingItem.id, category: 'Starters', name: 'Paneer Tikka', price_inr: '259' })].join('\n'),
+      categories,
+      [existingItem, other]
+    );
+    expect(own.rows[0].action).toBe('update');
+  });
+
+  it('rejects prices too large for the INT paise column, accepts the exact max', () => {
+    const tooBig = previewMenuCsvImport(
+      [header, row({ category: 'Mains', name: 'Pricey Dish', price_inr: '21474836.48' })].join('\n'),
+      categories,
+      []
+    );
+    expect(tooBig.rows[0].action).toBe('error');
+    expect(tooBig.rows[0].errors.join(' ')).toMatch(/too large/);
+    const exactMax = previewMenuCsvImport(
+      [header, row({ category: 'Mains', name: 'Pricey Dish', price_inr: '21474836.47' })].join('\n'),
+      categories,
+      []
+    );
+    expect(exactMax.rows[0].input?.pricePaise).toBe(2147483647);
+  });
+
+  it('prep time must be plain digits, and ambiguous category names error', () => {
+    for (const prep of ['1e2', '15.0', '+15']) {
+      const preview = previewMenuCsvImport(
+        [header, row({ category: 'Mains', name: 'Timed Dish', price_inr: '100', prep_time_minutes: prep })].join('\n'),
+        categories,
+        []
+      );
+      expect(preview.rows[0].action).toBe('error');
+    }
+    const dupCategories = [
+      { id: categories[0].id, name: 'Starters' },
+      { id: categories[1].id, name: ' starters ' },
+    ];
+    const preview = previewMenuCsvImport(
+      [header, row({ category: 'Starters', name: 'Some Dish', price_inr: '100' })].join('\n'),
+      dupCategories,
+      []
+    );
+    expect(preview.rows[0].action).toBe('error');
+    expect(preview.rows[0].errors.join(' ')).toMatch(/More than one category/);
+  });
+});

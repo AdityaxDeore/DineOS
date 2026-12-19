@@ -51,6 +51,9 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
+    }
     if (body.mode !== 'preview' && body.mode !== 'apply') {
       return NextResponse.json(
         { error: "mode must be 'preview' or 'apply'. Preview first, then confirm." },
