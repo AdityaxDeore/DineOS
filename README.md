@@ -57,6 +57,7 @@ For bugs and feature ideas, use the GitHub issue templates. For code changes, op
 - [Security policy](./SECURITY.md)
 - [Support](./SUPPORT.md)
 - [Deployment guide](./DEPLOYMENT.md)
+- [Architecture guide](./docs/ARCHITECTURE.md)
 
 ## Project status
 

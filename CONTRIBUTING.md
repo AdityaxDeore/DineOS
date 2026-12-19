@@ -4,7 +4,7 @@ Thank you for considering a contribution to DineOS! Contributions of all sizes a
 
 ## Before you start
 
-1. Read the [README](./README.md) to understand the product and its portals.
+1. Read the [README](./README.md) to understand the product and its portals, and the [Architecture guide](./docs/ARCHITECTURE.md) for how portals, API routes, services, and the database fit together.
 2. Search [existing issues](https://github.com/bhav-17/DineOS/issues) and pull requests before opening a new one.
 3. For a substantial change, open or comment on an issue first so the approach can be discussed before you spend time implementing it.
 4. If you want to work on an issue, leave a comment asking to be assigned. Please wait for confirmation before starting work that may overlap with someone else's contribution.
