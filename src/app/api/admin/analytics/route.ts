@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     if (!resolved.ok) throw new DomainError(resolved.error, 400);
 
     const { from, to, preset, label } = resolved.range;
-    const analytics = await getRestaurantAnalytics(actor.restaurantId, { from, to });
+    const analytics = await getRestaurantAnalytics(actor.restaurantId, { from, to, timeZone });
     return NextResponse.json({
       range: { from: from.toISOString(), to: to.toISOString(), preset, label, timeZone },
       analytics,

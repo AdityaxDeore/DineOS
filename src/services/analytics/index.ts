@@ -13,7 +13,7 @@ import type {
 
 export async function getRestaurantAnalytics(
   restaurantId: string,
-  range: { from: Date; to: Date }
+  range: { from: Date; to: Date; timeZone?: string }
 ) {
   const db = requireSupabaseDb();
   const fromIso = range.from.toISOString();
@@ -130,6 +130,11 @@ export async function getRestaurantAnalytics(
     payments: paymentRows,
     lowStockCount,
     feedbackRatings: feedbackRows.map((f) => Number(f.overall_rating)),
+    // Same timezone the range boundaries were resolved in, so daily
+    // buckets / peak hours line up with the selected local days.
+    // Callers that don't resolve a range (overview) get the
+    // restaurant's configured zone fetched here.
+    timeZone: range.timeZone ?? (await getRestaurantTimeZone(restaurantId)),
   });
 }
 

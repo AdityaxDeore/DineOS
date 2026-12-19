@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aggregateRestaurantAnalytics,
   isValidDateOnly,
   resolveAnalyticsRange,
   startOfDayInTimeZone,
@@ -91,5 +92,63 @@ describe('resolveAnalyticsRange presets', () => {
     // 10:00 UTC = 15:30 IST on 18 Dec, so today starts 17 Dec 18:30 UTC.
     const today = resolveAnalyticsRange({ range: 'today' }, { now, timeZone: 'Asia/Kolkata' });
     expect(today.ok && today.range.from.toISOString()).toBe('2026-12-17T18:30:00.000Z');
+  });
+});
+
+describe('aggregateRestaurantAnalytics timezone grouping', () => {
+  const orderAt = (createdAt: string) => ({
+    id: 'o1',
+    status: 'COMPLETED',
+    totalAmountPaise: 10000,
+    paymentStatus: 'SUCCESS',
+    createdAt,
+  });
+  const paymentAt = (confirmedAt: string) => ({
+    id: 'p1',
+    orderId: 'o1',
+    amountPaise: 10000,
+    refundedAmountPaise: 0,
+    method: 'UPI',
+    status: 'SUCCESS',
+    confirmedAt,
+    createdAt: confirmedAt,
+  });
+  const aggregate = (instant: string, timeZone?: string) =>
+    aggregateRestaurantAnalytics({
+      orders: [orderAt(instant)],
+      orderItems: [],
+      payments: [paymentAt(instant)],
+      lowStockCount: 0,
+      feedbackRatings: [],
+      timeZone,
+    });
+
+  it('buckets revenue/orders and peak hour by restaurant-local day (IST)', () => {
+    // 19:00 UTC on 1 Dec is 00:30 IST on 2 Dec — UTC grouping would
+    // wrongly file this under 1 Dec with peak hour 19.
+    const report = aggregate('2026-12-01T19:00:00.000Z', 'Asia/Kolkata');
+    expect(report.seriesOverTime).toEqual([
+      { date: '2026-12-02', revenuePaise: 10000, ordersCount: 1 },
+    ]);
+    expect(report.peakHours[0].orders).toBe(1);
+    expect(report.peakHours[19].orders).toBe(0);
+  });
+
+  it('buckets by local day behind UTC too (America/New_York)', () => {
+    // 02:00 UTC on 2 Dec is 21:00 EST on 1 Dec.
+    const report = aggregate('2026-12-02T02:00:00.000Z', 'America/New_York');
+    expect(report.seriesOverTime).toEqual([
+      { date: '2026-12-01', revenuePaise: 10000, ordersCount: 1 },
+    ]);
+    expect(report.peakHours[21].orders).toBe(1);
+    expect(report.peakHours[2].orders).toBe(0);
+  });
+
+  it('falls back to Asia/Kolkata for a missing/invalid timezone', () => {
+    for (const timeZone of [undefined, 'Not/AZone']) {
+      const report = aggregate('2026-12-01T19:00:00.000Z', timeZone);
+      expect(report.seriesOverTime[0].date).toBe('2026-12-02');
+      expect(report.peakHours[0].orders).toBe(1);
+    }
   });
 });

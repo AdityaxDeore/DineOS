@@ -32,6 +32,25 @@ export interface AnalyticsInput {
   payments: AnalyticsPaymentRow[];
   lowStockCount: number;
   feedbackRatings: number[];
+  /**
+   * Restaurant-configured timezone. Daily buckets and peak hours are
+   * restaurant-local, matching the range boundaries — grouping by UTC
+   * date / server-local hour would put late-evening orders on the
+   * wrong day (and hour) for any restaurant outside the server's zone.
+   * Defaults to Asia/Kolkata, same fallback as resolveAnalyticsRange.
+   */
+  timeZone?: string;
+}
+
+/** Hour of day (0-23) of `instant` in `timeZone`. */
+export function hourInTimeZone(instant: Date, timeZone: string): number {
+  const hour = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant);
+  // h23 gives 00-23, but some ICU builds still emit 24 at midnight.
+  return Number(hour) % 24;
 }
 
 export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
@@ -70,11 +89,14 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
         )
       : null;
 
-  // Revenue & Orders over time (YYYY-MM-DD)
+  const timeZone =
+    input.timeZone && isValidTimeZone(input.timeZone) ? input.timeZone : 'Asia/Kolkata';
+
+  // Revenue & Orders over time (YYYY-MM-DD, restaurant-local days)
   const dayRevenueMap = new Map<string, number>();
   for (const p of verifiedPayments) {
     const dt = new Date(p.confirmedAt || p.createdAt);
-    const key = dt.toISOString().slice(0, 10);
+    const key = dateOnlyInTimeZone(dt, timeZone);
     const net = Math.max(0, p.amountPaise - (p.refundedAmountPaise || 0));
     dayRevenueMap.set(key, (dayRevenueMap.get(key) ?? 0) + net);
   }
@@ -84,9 +106,9 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
 
   for (const o of validOrders) {
     const dt = new Date(o.createdAt);
-    const key = dt.toISOString().slice(0, 10);
+    const key = dateOnlyInTimeZone(dt, timeZone);
     dayOrdersMap.set(key, (dayOrdersMap.get(key) ?? 0) + 1);
-    const hour = dt.getHours();
+    const hour = hourInTimeZone(dt, timeZone);
     if (peakHoursCounts[hour]) peakHoursCounts[hour].orders += 1;
   }
 
