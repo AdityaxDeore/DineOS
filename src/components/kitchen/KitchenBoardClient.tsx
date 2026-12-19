@@ -236,10 +236,10 @@ export function KitchenBoardClient({
               )}
             />
             {connectionMode === 'LIVE'
-                ? 'Realtime Live'
-                : connectionMode === 'RECONNECTING'
-                  ? 'Reconnecting · Auto-Polling (5s)'
-                  : 'Auto-Polling (5s)'}
+              ? 'Realtime Live'
+              : connectionMode === 'RECONNECTING'
+                ? 'Reconnecting · Auto-Polling (5s)'
+                : 'Auto-Polling (5s)'}
           </span>
 
           {view === 'active' && (

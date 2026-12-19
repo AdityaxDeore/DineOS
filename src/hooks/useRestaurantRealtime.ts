@@ -52,7 +52,12 @@ export function useRestaurantRealtime({
       onRefresh: () => onChangeRef.current(),
     });
 
+    // Late callbacks from a removed channel (unmount, restaurant switch,
+    // StrictMode remount) must not touch the new effect's state.
+    let active = true;
+
     const triggerDebounced = () => {
+      if (!active) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
         polling.requestRefresh();
@@ -82,6 +87,7 @@ export function useRestaurantRealtime({
         }
 
         channel.subscribe((status) => {
+          if (!active) return;
           polling.handleChannelStatus(status);
           // CLOSED is RECONNECTING too (see realtime-polling.ts), so
           // the badge never stays on "Realtime Live" while the
@@ -100,7 +106,11 @@ export function useRestaurantRealtime({
     }
 
     return () => {
+      active = false;
       polling.dispose();
+      // Don't carry a stale LIVE badge into the next restaurant/effect
+      // while its channel is still connecting and polling is running.
+      setConnectionMode('POLLING');
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (cleanupRealtime) cleanupRealtime();
     };

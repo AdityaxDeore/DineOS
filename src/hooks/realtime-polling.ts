@@ -59,7 +59,13 @@ export function createRealtimePollingController(options: {
   realtimeEnabled: boolean;
   onRefresh: () => void | Promise<void>;
 }): RealtimePollingController {
-  const { pollIntervalMs, realtimeEnabled, onRefresh } = options;
+  const { realtimeEnabled, onRefresh } = options;
+  // A non-positive/NaN interval would turn setInterval into a busy loop
+  // hammering the API; fall back to the usual 5s cadence instead.
+  const pollIntervalMs =
+    Number.isFinite(options.pollIntervalMs) && options.pollIntervalMs > 0
+      ? options.pollIntervalMs
+      : 5000;
 
   let disposed = false;
   let realtimeHealthy = false;
@@ -109,7 +115,9 @@ export function createRealtimePollingController(options: {
 
   return {
     handleChannelStatus(status) {
-      if (disposed) return;
+      // When realtime is not attempted (PIN auth) polling is the only
+      // update path, so a stray status must never stop it.
+      if (disposed || !realtimeEnabled) return;
       if (status === 'SUBSCRIBED') {
         const wasHealthy = realtimeHealthy;
         const isReconnect = hasConnectedOnce && !wasHealthy;
@@ -119,7 +127,7 @@ export function createRealtimePollingController(options: {
         // Catch up on anything missed while disconnected. The first
         // subscribe does not refetch (the board already loaded), and a
         // duplicate SUBSCRIBED on a healthy channel does not either.
-        if (isReconnect && realtimeEnabled) void runRefresh();
+        if (isReconnect) void runRefresh();
       } else if (
         status === 'CHANNEL_ERROR' ||
         status === 'TIMED_OUT' ||

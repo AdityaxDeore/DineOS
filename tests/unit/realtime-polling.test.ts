@@ -27,10 +27,10 @@ describe('createRealtimePollingController', () => {
 
     controller.handleChannelStatus('SUBSCRIBED');
     expect(controller.isPolling()).toBe(false);
-    // One catch-up refresh for the disconnected window, then silence.
-    const callsAfterSubscribe = onRefresh.mock.calls.length;
+    // First subscribe does not refetch (the board already loaded), and
+    // no poll ticks fire while realtime is healthy.
     await vi.advanceTimersByTimeAsync(30000);
-    expect(onRefresh).toHaveBeenCalledTimes(callsAfterSubscribe);
+    expect(onRefresh).toHaveBeenCalledTimes(3);
 
     controller.dispose();
   });
@@ -58,9 +58,10 @@ describe('createRealtimePollingController', () => {
 
     controller.handleChannelStatus('SUBSCRIBED');
     expect(controller.isPolling()).toBe(false);
-    onRefresh.mockClear();
+    // Exactly one catch-up refresh for the disconnected window.
+    expect(onRefresh).toHaveBeenCalledTimes(4);
     await vi.advanceTimersByTimeAsync(20000);
-    expect(onRefresh).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledTimes(4);
 
     controller.dispose();
   });
@@ -125,6 +126,48 @@ describe('createRealtimePollingController', () => {
     expect(onRefresh).toHaveBeenCalledTimes(2);
     expect(controller.isPolling()).toBe(true);
 
+    controller.dispose();
+  });
+
+  it('ignores unknown statuses and statuses when realtime is disabled', async () => {
+    const onRefresh = vi.fn();
+    const controller = createRealtimePollingController({
+      pollIntervalMs: 5000,
+      realtimeEnabled: true,
+      onRefresh,
+    });
+    controller.handleChannelStatus('JOINING');
+    expect(controller.isPolling()).toBe(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    controller.dispose();
+
+    // PIN-auth style: polling is the only path, a stray SUBSCRIBED
+    // must not stop it and leave the board stale.
+    const pinRefresh = vi.fn();
+    const pinController = createRealtimePollingController({
+      pollIntervalMs: 5000,
+      realtimeEnabled: false,
+      onRefresh: pinRefresh,
+    });
+    pinController.handleChannelStatus('SUBSCRIBED');
+    expect(pinController.isPolling()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(pinRefresh).toHaveBeenCalledTimes(2);
+    pinController.dispose();
+  });
+
+  it('falls back to a 5s interval for a non-positive poll interval', async () => {
+    const onRefresh = vi.fn();
+    const controller = createRealtimePollingController({
+      pollIntervalMs: 0,
+      realtimeEnabled: false,
+      onRefresh,
+    });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(onRefresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
 
