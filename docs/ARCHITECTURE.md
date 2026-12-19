@@ -13,7 +13,7 @@ the app — all data access goes through the Supabase Data API and RPC functions
 
 ## The four portals
 
-Each portal is a route group under `src/app/`, with matching components under
+Each portal is a route segment under `src/app/`, with matching components under
 `src/components/`. Portals are views over the same data, not separate apps:
 an order placed by a customer is the same row the kitchen advances and the
 waiter serves.
@@ -102,6 +102,7 @@ Shared cross-cutting helpers live in `src/lib/`:
 - `src/lib/auth/session.ts` — authenticated user, dining-context cookie.
 - `src/lib/permissions/rbac.ts` — roles and the permission matrix (below).
 - `src/lib/supabase/` — browser client, server client, row mappers.
+- `src/lib/db/` — Supabase DB access helpers used by services.
 - `src/lib/security/` — crypto helpers, rate limiting.
 - `src/lib/http/` — JSON responses/errors, origin checks.
 - `src/lib/qr/`, `src/lib/receipts/pdf.ts`, `src/lib/email/smtp.ts` — QR
@@ -190,9 +191,9 @@ flows through signature verification plus webhook reconciliation.
 
 Portals stay live through Supabase Realtime. `src/hooks/useRestaurantRealtime.ts`
 subscribes to `postgres_changes` on the tables a portal cares about (scoped by
-restaurant filter), debounces bursts, and falls back to polling
-(`LIVE → RECONNECTING → POLLING`) when the socket drops, so the kitchen and
-floor views keep updating on flaky restaurant Wi-Fi. Reuse this hook instead
+restaurant filter), debounces bursts, and keeps a polling fallback for when the socket drops
+(connection mode is reported as `LIVE`, `RECONNECTING` or `POLLING`), so the
+kitchen and floor views keep updating on flaky restaurant Wi-Fi. Reuse this hook instead
 of opening ad-hoc channels in components.
 
 ## Tests
