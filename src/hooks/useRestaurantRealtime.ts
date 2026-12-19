@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import {
+  connectionModeForChannelStatus,
+  createRealtimePollingController,
+  type RealtimeConnectionMode,
+} from './realtime-polling';
 
-export type RealtimeConnectionMode = 'LIVE' | 'RECONNECTING' | 'POLLING';
+export type { RealtimeConnectionMode };
 
 interface UseRestaurantRealtimeOptions {
   channelName: string;
@@ -12,7 +17,7 @@ interface UseRestaurantRealtimeOptions {
   enabled?: boolean;
   enableRealtime?: boolean;
   pollIntervalMs?: number;
-  onChange: () => void;
+  onChange: () => void | Promise<void>;
 }
 
 export function useRestaurantRealtime({
@@ -36,20 +41,32 @@ export function useRestaurantRealtime({
   useEffect(() => {
     if (!enabled) return;
 
+    const realtimeAttempted = enableRealtime && isSupabaseConfigured();
+
+    // Polling only runs while realtime is not healthy; the controller
+    // also serialises refreshes so polls and realtime events cannot
+    // overlap and land out of order.
+    const polling = createRealtimePollingController({
+      pollIntervalMs,
+      realtimeEnabled: realtimeAttempted,
+      onRefresh: () => onChangeRef.current(),
+    });
+
+    // Late callbacks from a removed channel (unmount, restaurant switch,
+    // StrictMode remount) must not touch the new effect's state.
+    let active = true;
+
     const triggerDebounced = () => {
+      if (!active) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
-        onChangeRef.current();
+        polling.requestRefresh();
       }, 300);
     };
 
-    const pollTimer = setInterval(() => {
-      onChangeRef.current();
-    }, pollIntervalMs);
-
     let cleanupRealtime: (() => void) | undefined;
 
-    if (enableRealtime && isSupabaseConfigured()) {
+    if (realtimeAttempted) {
       try {
         const supabase = createClient();
         const channel = supabase.channel(channelName);
@@ -70,25 +87,30 @@ export function useRestaurantRealtime({
         }
 
         channel.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            setConnectionMode('LIVE');
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            setConnectionMode('RECONNECTING');
-          } else if (status === 'CLOSED') {
-            setConnectionMode('POLLING');
-          }
+          if (!active) return;
+          polling.handleChannelStatus(status);
+          // CLOSED is RECONNECTING too (see realtime-polling.ts), so
+          // the badge never stays on "Realtime Live" while the
+          // fallback poller is the thing keeping the board fresh.
+          const mode = connectionModeForChannelStatus(status);
+          if (mode) setConnectionMode(mode);
         });
 
         cleanupRealtime = () => {
           supabase.removeChannel(channel);
         };
       } catch {
-        // Initial connectionMode is already 'POLLING'
+        // Realtime setup failed: the polling fallback is already
+        // running and connectionMode is already 'POLLING'.
       }
     }
 
     return () => {
-      clearInterval(pollTimer);
+      active = false;
+      polling.dispose();
+      // Don't carry a stale LIVE badge into the next restaurant/effect
+      // while its channel is still connecting and polling is running.
+      setConnectionMode('POLLING');
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (cleanupRealtime) cleanupRealtime();
     };

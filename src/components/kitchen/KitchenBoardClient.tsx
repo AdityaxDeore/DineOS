@@ -85,12 +85,16 @@ export function KitchenBoardClient({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const knownPlacedIdsRef = useRef<Set<string> | null>(null);
+  const loadSeqRef = useRef(0);
 
   const loadOrders = useCallback(async () => {
+    // Only the latest request may update the board: a slow earlier
+    // response must not overwrite fresher tickets.
+    const seq = ++loadSeqRef.current;
     try {
       const res = await fetch(`/api/kitchen/orders?view=${view}`, { cache: 'no-store' });
       const json = await res.json();
-      if (!res.ok) return;
+      if (!res.ok || seq !== loadSeqRef.current) return;
 
       const list: KitchenProjectedTicket[] = json.tickets || [];
       setTickets(list);
@@ -109,13 +113,16 @@ export function KitchenBoardClient({
         }
         knownPlacedIdsRef.current = placedIds;
       }
+    } catch {
+      // Keep showing the last good board; polling/realtime retries.
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, [soundEnabled, view]);
 
   useEffect(() => {
-    void loadOrders();
+    const timer = setTimeout(() => void loadOrders(), 0);
+    return () => clearTimeout(timer);
   }, [loadOrders]);
 
   useEffect(() => {
@@ -228,7 +235,11 @@ export function KitchenBoardClient({
                 connectionMode === 'LIVE' ? 'bg-emerald-400' : 'bg-amber-400'
               )}
             />
-            {connectionMode === 'LIVE' ? 'Realtime Live' : 'Auto-Polling (5s)'}
+            {connectionMode === 'LIVE'
+              ? 'Realtime Live'
+              : connectionMode === 'RECONNECTING'
+                ? 'Reconnecting · Auto-Polling (5s)'
+                : 'Auto-Polling (5s)'}
           </span>
 
           {view === 'active' && (
