@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRealtimePollingController } from '@/hooks/realtime-polling';
+import {
+  connectionModeForChannelStatus,
+  createRealtimePollingController,
+} from '@/hooks/realtime-polling';
 
 describe('createRealtimePollingController', () => {
   beforeEach(() => {
@@ -154,5 +157,27 @@ describe('createRealtimePollingController', () => {
     controller.requestRefresh();
     await vi.advanceTimersByTimeAsync(30000);
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('connectionModeForChannelStatus', () => {
+  it('maps CLOSED to RECONNECTING, not LIVE/POLLING', () => {
+    // Regression: after a healthy subscribe, a CLOSED channel left
+    // the badge on "Realtime Live" while fallback polling ran.
+    let mode = connectionModeForChannelStatus('SUBSCRIBED');
+    expect(mode).toBe('LIVE');
+    mode = connectionModeForChannelStatus('CLOSED');
+    expect(mode).toBe('RECONNECTING');
+    // And it recovers on resubscribe.
+    expect(connectionModeForChannelStatus('SUBSCRIBED')).toBe('LIVE');
+  });
+
+  it('maps CHANNEL_ERROR and TIMED_OUT to RECONNECTING', () => {
+    expect(connectionModeForChannelStatus('CHANNEL_ERROR')).toBe('RECONNECTING');
+    expect(connectionModeForChannelStatus('TIMED_OUT')).toBe('RECONNECTING');
+  });
+
+  it('leaves the mode unchanged for unknown statuses', () => {
+    expect(connectionModeForChannelStatus('JOINING')).toBeNull();
   });
 });

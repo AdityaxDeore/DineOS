@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
-import { createRealtimePollingController } from './realtime-polling';
+import {
+  connectionModeForChannelStatus,
+  createRealtimePollingController,
+  type RealtimeConnectionMode,
+} from './realtime-polling';
 
-export type RealtimeConnectionMode = 'LIVE' | 'RECONNECTING' | 'POLLING';
+export type { RealtimeConnectionMode };
 
 interface UseRestaurantRealtimeOptions {
   channelName: string;
@@ -79,13 +83,11 @@ export function useRestaurantRealtime({
 
         channel.subscribe((status) => {
           polling.handleChannelStatus(status);
-          if (status === 'SUBSCRIBED') {
-            setConnectionMode('LIVE');
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            setConnectionMode('RECONNECTING');
-          } else if (status === 'CLOSED') {
-            setConnectionMode('POLLING');
-          }
+          // CLOSED is RECONNECTING too (see realtime-polling.ts), so
+          // the badge never stays on "Realtime Live" while the
+          // fallback poller is the thing keeping the board fresh.
+          const mode = connectionModeForChannelStatus(status);
+          if (mode) setConnectionMode(mode);
         });
 
         cleanupRealtime = () => {

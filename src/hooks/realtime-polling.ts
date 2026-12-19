@@ -22,6 +22,26 @@ export type RealtimeChannelStatus =
   | 'CLOSED'
   | (string & {});
 
+export type RealtimeConnectionMode = 'LIVE' | 'RECONNECTING' | 'POLLING';
+
+/**
+ * UI connection mode for a channel status, or null to leave the mode
+ * unchanged (unknown/transient statuses). CLOSED counts as
+ * RECONNECTING, same as CHANNEL_ERROR/TIMED_OUT: the channel is down
+ * and fallback polling is running, so the badge must not keep
+ * claiming "Realtime Live" (or plain polling, which is reserved for
+ * when realtime was never attempted, e.g. PIN auth).
+ */
+export function connectionModeForChannelStatus(
+  status: RealtimeChannelStatus
+): RealtimeConnectionMode | null {
+  if (status === 'SUBSCRIBED') return 'LIVE';
+  if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+    return 'RECONNECTING';
+  }
+  return null;
+}
+
 export interface RealtimePollingController {
   /** Feed every Supabase channel status change through here. */
   handleChannelStatus: (status: RealtimeChannelStatus) => void;
