@@ -32,6 +32,42 @@ export interface AnalyticsInput {
   payments: AnalyticsPaymentRow[];
   lowStockCount: number;
   feedbackRatings: number[];
+  /**
+   * Restaurant-configured timezone. Daily buckets and peak hours are
+   * restaurant-local, matching the range boundaries — grouping by UTC
+   * date / server-local hour would put late-evening orders on the
+   * wrong day (and hour) for any restaurant outside the server's zone.
+   * Defaults to Asia/Kolkata, same fallback as resolveAnalyticsRange.
+   */
+  timeZone?: string;
+}
+
+// Intl formatters are expensive to construct and aggregation calls these
+// per order/payment row, so cache one formatter per timezone.
+const hourFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateOnlyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function cachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = cache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone });
+    cache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+/** Hour of day (0-23) of `instant` in `timeZone`. */
+export function hourInTimeZone(instant: Date, timeZone: string): number {
+  const hour = cachedFormatter(hourFormatters, timeZone, {
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant);
+  // h23 gives 00-23, but some ICU builds still emit 24 at midnight.
+  return Number(hour) % 24;
 }
 
 export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
@@ -70,11 +106,14 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
         )
       : null;
 
-  // Revenue & Orders over time (YYYY-MM-DD)
+  const timeZone =
+    input.timeZone && isValidTimeZone(input.timeZone) ? input.timeZone : 'Asia/Kolkata';
+
+  // Revenue & Orders over time (YYYY-MM-DD, restaurant-local days)
   const dayRevenueMap = new Map<string, number>();
   for (const p of verifiedPayments) {
     const dt = new Date(p.confirmedAt || p.createdAt);
-    const key = dt.toISOString().slice(0, 10);
+    const key = dateOnlyInTimeZone(dt, timeZone);
     const net = Math.max(0, p.amountPaise - (p.refundedAmountPaise || 0));
     dayRevenueMap.set(key, (dayRevenueMap.get(key) ?? 0) + net);
   }
@@ -84,9 +123,9 @@ export function aggregateRestaurantAnalytics(input: AnalyticsInput) {
 
   for (const o of validOrders) {
     const dt = new Date(o.createdAt);
-    const key = dt.toISOString().slice(0, 10);
+    const key = dateOnlyInTimeZone(dt, timeZone);
     dayOrdersMap.set(key, (dayOrdersMap.get(key) ?? 0) + 1);
-    const hour = dt.getHours();
+    const hour = hourInTimeZone(dt, timeZone);
     if (peakHoursCounts[hour]) peakHoursCounts[hour].orders += 1;
   }
 
@@ -268,4 +307,194 @@ export function canExportAnalytics<T>(
   loading: boolean
 ): loaded is LoadedAnalytics<T> {
   return !loading && loaded !== null && loaded.range === selectedRange;
+}
+
+// ---------------------------------------------------------------------------
+// Analytics date ranges: presets plus a custom start/end window (#7).
+// Custom dates are calendar dates (YYYY-MM-DD) interpreted in the
+// restaurant's configured timezone, inclusive on both ends, so a manager
+// picking 1 Dec–7 Dec gets exactly those restaurant-local days regardless
+// of where the server or browser sits.
+// ---------------------------------------------------------------------------
+
+export const ANALYTICS_PRESETS = ['today', '7d', '30d', '90d'] as const;
+export type AnalyticsPreset = (typeof ANALYTICS_PRESETS)[number];
+export type AnalyticsRangeSelection = AnalyticsPreset | 'custom';
+
+/** Widest custom window allowed, so one request can't scan unbounded history. */
+export const MAX_CUSTOM_RANGE_DAYS = 366;
+
+export interface ResolvedAnalyticsRange {
+  from: Date;
+  to: Date;
+  /** 'today' | '7d' | ... | 'custom' */
+  preset: AnalyticsRangeSelection;
+  /** Human label for the active range, e.g. "1 Dec 2026 – 7 Dec 2026". */
+  label: string;
+  timeZone: string;
+}
+
+export type AnalyticsRangeResult =
+  | { ok: true; range: ResolvedAnalyticsRange }
+  | { ok: false; error: string };
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Strict YYYY-MM-DD calendar-date check (rejects 2026-02-30, 12/01/2026...). */
+export function isValidDateOnly(value: string): boolean {
+  if (!DATE_ONLY.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * UTC instant of local midnight on `dateOnly` in `timeZone`.
+ * Iterates the Intl-derived offset so DST transitions land correctly.
+ */
+export function startOfDayInTimeZone(dateOnly: string, timeZone: string): Date {
+  const [y, m, d] = dateOnly.split('-').map(Number);
+  let utc = Date.UTC(y, m - 1, d);
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  for (let i = 0; i < 3; i++) {
+    const parts = Object.fromEntries(fmt.formatToParts(new Date(utc)).map((p) => [p.type, p.value]));
+    const asUtc = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second)
+    );
+    const offset = asUtc - utc;
+    const next = Date.UTC(y, m - 1, d) - offset;
+    if (next === utc) break;
+    utc = next;
+  }
+  return new Date(utc);
+}
+
+/** Calendar date (YYYY-MM-DD) of `instant` in `timeZone`. */
+export function dateOnlyInTimeZone(instant: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    cachedFormatter(dateOnlyFormatters, timeZone, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function shiftDateOnly(dateOnly: string, days: number): string {
+  const [y, m, d] = dateOnly.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function daysBetweenInclusive(start: string, end: string): number {
+  const ms = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`);
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/** Validate a custom start/end pair; returns an error message or null. */
+export function validateCustomRange(start: string, end: string): string | null {
+  if (!start || !end) return 'Pick both a start date and an end date.';
+  if (!isValidDateOnly(start)) return 'Start date must be a valid date.';
+  if (!isValidDateOnly(end)) return 'End date must be a valid date.';
+  if (end < start) return 'End date cannot be earlier than the start date.';
+  if (daysBetweenInclusive(start, end) > MAX_CUSTOM_RANGE_DAYS) {
+    return `Custom range cannot be longer than ${MAX_CUSTOM_RANGE_DAYS} days.`;
+  }
+  return null;
+}
+
+const PRESET_LABELS: Record<AnalyticsPreset, string> = {
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '90d': 'Last 90 days',
+};
+
+export function formatDateOnlyLabel(dateOnly: string): string {
+  const [y, m, d] = dateOnly.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/**
+ * Resolve query params into an exact [from, to] window. Invalid input is an
+ * error, never a silent fallback to a preset — showing 7-day numbers under a
+ * custom label is worse than failing loudly.
+ */
+export function resolveAnalyticsRange(
+  params: { range?: string | null; from?: string | null; to?: string | null },
+  options: { now?: Date; timeZone?: string } = {}
+): AnalyticsRangeResult {
+  const now = options.now ?? new Date();
+  const timeZone =
+    options.timeZone && isValidTimeZone(options.timeZone) ? options.timeZone : 'Asia/Kolkata';
+  const fromParam = params.from?.trim() || null;
+  const toParam = params.to?.trim() || null;
+  const rangeParam = params.range?.trim() || null;
+
+  if (fromParam || toParam || rangeParam === 'custom') {
+    if (!fromParam || !toParam) {
+      return { ok: false, error: 'Custom range needs both from and to dates (YYYY-MM-DD).' };
+    }
+    const error = validateCustomRange(fromParam, toParam);
+    if (error) return { ok: false, error };
+    const from = startOfDayInTimeZone(fromParam, timeZone);
+    // Inclusive end: last millisecond of the end date, restaurant-local.
+    const to = new Date(startOfDayInTimeZone(shiftDateOnly(toParam, 1), timeZone).getTime() - 1);
+    return {
+      ok: true,
+      range: {
+        from,
+        to,
+        preset: 'custom',
+        label: `${formatDateOnlyLabel(fromParam)} – ${formatDateOnlyLabel(toParam)}`,
+        timeZone,
+      },
+    };
+  }
+
+  const preset = (rangeParam || '7d') as AnalyticsPreset;
+  if (!ANALYTICS_PRESETS.includes(preset)) {
+    return { ok: false, error: `Unknown analytics range "${rangeParam}".` };
+  }
+  let from: Date;
+  if (preset === 'today') {
+    from = startOfDayInTimeZone(dateOnlyInTimeZone(now, timeZone), timeZone);
+  } else {
+    const days = preset === '7d' ? 7 : preset === '30d' ? 30 : 90;
+    from = new Date(now.getTime() - days * 86_400_000);
+  }
+  return {
+    ok: true,
+    range: { from, to: now, preset, label: PRESET_LABELS[preset], timeZone },
+  };
 }

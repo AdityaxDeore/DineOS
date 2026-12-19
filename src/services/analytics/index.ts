@@ -1,7 +1,11 @@
 import 'server-only';
 import { requireSupabaseDb, throwSupabaseError, unwrapList } from '@/lib/db';
 import { mapOrder, mapOrderItem, mapPayment } from '@/lib/supabase/mappers';
-import { aggregateRestaurantAnalytics } from '@/services/analytics/logic';
+import {
+  aggregateRestaurantAnalytics,
+  isValidTimeZone,
+  resolveAnalyticsRange,
+} from '@/services/analytics/logic';
 import type {
   DbInventoryRow,
   DbMenuCategoryRow,
@@ -13,7 +17,7 @@ import type {
 
 export async function getRestaurantAnalytics(
   restaurantId: string,
-  range: { from: Date; to: Date }
+  range: { from: Date; to: Date; timeZone?: string }
 ) {
   const db = requireSupabaseDb();
   const fromIso = range.from.toISOString();
@@ -130,17 +134,26 @@ export async function getRestaurantAnalytics(
     payments: paymentRows,
     lowStockCount,
     feedbackRatings: feedbackRows.map((f) => Number(f.overall_rating)),
+    // Same timezone the range boundaries were resolved in, so daily
+    // buckets / peak hours line up with the selected local days.
+    // Callers that don't resolve a range (overview) get the
+    // restaurant's configured zone fetched here.
+    timeZone: range.timeZone ?? (await getRestaurantTimeZone(restaurantId)),
   });
 }
 
 export async function getAdminOverviewMetrics(restaurantId: string) {
   const db = requireSupabaseDb();
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-  const now = new Date();
+  // "Today" is the restaurant-local day, same as the analytics presets —
+  // server-local midnight would count a different window than the
+  // timezone-grouped buckets inside getRestaurantAnalytics.
+  const timeZone = await getRestaurantTimeZone(restaurantId);
+  const today = resolveAnalyticsRange({ range: 'today' }, { timeZone });
+  if (!today.ok) throw new Error(today.error); // 'today' preset cannot fail
+  const { from, to } = today.range;
 
   const [todayAnalytics, activeSessionsRes, activeTablesRes] = await Promise.all([
-    getRestaurantAnalytics(restaurantId, { from: startOfDay, to: now }),
+    getRestaurantAnalytics(restaurantId, { from, to, timeZone }),
     db
       .from('table_sessions')
       .select('id', { count: 'exact', head: true })
@@ -168,4 +181,17 @@ export async function getAdminOverviewMetrics(restaurantId: string) {
     activeTablesCount: activeSessionsRes.count ?? 0,
     totalTablesCount: activeTablesRes.count ?? 0,
   };
+}
+
+/** Restaurant-configured timezone for analytics day boundaries (#7). */
+export async function getRestaurantTimeZone(restaurantId: string): Promise<string> {
+  const db = requireSupabaseDb();
+  const { data, error } = await db
+    .from('restaurants')
+    .select('timezone')
+    .eq('id', restaurantId)
+    .maybeSingle<{ timezone: string | null }>();
+  if (error) throwSupabaseError(error, 'analyticsRestaurantTimeZone');
+  const timeZone = data?.timezone?.trim();
+  return timeZone && isValidTimeZone(timeZone) ? timeZone : 'Asia/Kolkata';
 }
