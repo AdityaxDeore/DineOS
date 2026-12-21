@@ -14,12 +14,21 @@ import {
   upsertRecipeSchema,
 } from '@/lib/validations/schemas';
 import { createOrTouchAlert } from '@/services/alerts';
+import { getRestaurantTimeZone } from '@/services/analytics';
+import {
+  buildStockMovementsCsv,
+  buildStockOverviewCsv,
+  fetchAllPages,
+  inventoryCsvFilename,
+  resolveMovementExportRange,
+} from '@/services/inventory/export';
 import { isLowStock } from '@/services/inventory/logic';
 import { buildAlertDedupeKey } from '@/services/orders/logic';
 import type {
   DbIngredientRow,
   DbInventoryRow,
   DbMenuItemRow,
+  DbProfileRow,
   DbRecipeIngredientRow,
   DbRecipeRow,
   DbStockMovementRow,
@@ -306,4 +315,108 @@ export async function upsertRecipe(
   );
 
   return mapRecipe(recipeRow);
+}
+
+/** CSV of the current stock overview for the active restaurant (#28). */
+export async function exportStockOverviewCsv(restaurantId: string, exportedAt = new Date()) {
+  const { ingredients } = await listInventoryOverview(restaurantId);
+  return {
+    csv: buildStockOverviewCsv(ingredients),
+    filename: inventoryCsvFilename('stock', { exportedAt }),
+  };
+}
+
+const PROFILE_LOOKUP_CHUNK = 200;
+
+/**
+ * CSV of stock movements for the active restaurant (#28), oldest first.
+ * Without dates it covers the whole history; with both dates it covers those
+ * restaurant-local calendar days. Every page is read, so long histories are
+ * never silently cut short.
+ */
+export async function exportStockMovementsCsv(
+  restaurantId: string,
+  params: { from?: string | null; to?: string | null },
+  exportedAt = new Date()
+) {
+  const timeZone = await getRestaurantTimeZone(restaurantId);
+  const resolved = resolveMovementExportRange(params, { timeZone });
+  if (!resolved.ok) throw new DomainError(resolved.error, 400);
+  const range = resolved.range;
+  const db = requireSupabaseDb();
+
+  const movementRows = await fetchAllPages<DbStockMovementRow>(async (offset, limit) => {
+    let query = db
+      .from('stock_movements')
+      .select('*')
+      .eq('restaurant_id', restaurantId);
+    if (range) {
+      query = query
+        .gte('created_at', range.from.toISOString())
+        .lte('created_at', range.to.toISOString());
+    }
+    return unwrapList(
+      await query
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + limit - 1)
+        .returns<DbStockMovementRow[]>(),
+      'exportStockMovements'
+    );
+  });
+
+  // Inactive ingredients are included so older movements keep their names.
+  const ingredientRows = await fetchAllPages<
+    Pick<DbIngredientRow, 'id' | 'name' | 'sku' | 'unit'>
+  >(async (offset, limit) =>
+    unwrapList(
+      await db
+        .from('ingredients')
+        .select('id, name, sku, unit')
+        .eq('restaurant_id', restaurantId)
+        .order('id', { ascending: true })
+        .range(offset, offset + limit - 1)
+        .returns<Array<Pick<DbIngredientRow, 'id' | 'name' | 'sku' | 'unit'>>>(),
+      'exportStockIngredients'
+    )
+  );
+  const ingredientById = new Map(ingredientRows.map((i) => [i.id, i]));
+
+  const actorIds = Array.from(
+    new Set(movementRows.map((m) => m.performed_by).filter((id): id is string => Boolean(id)))
+  );
+  const actorNameById = new Map<string, string>();
+  for (let i = 0; i < actorIds.length; i += PROFILE_LOOKUP_CHUNK) {
+    const profiles = unwrapList(
+      await db
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', actorIds.slice(i, i + PROFILE_LOOKUP_CHUNK))
+        .returns<Array<Pick<DbProfileRow, 'id' | 'full_name' | 'email'>>>(),
+      'exportStockActors'
+    );
+    profiles.forEach((p) => actorNameById.set(p.id, p.full_name || p.email || 'Staff member'));
+  }
+
+  const rows = movementRows.map((row) => {
+    const mv = mapStockMovement(row);
+    const ing = ingredientById.get(mv.ingredientId);
+    return {
+      createdAt: mv.createdAt,
+      ingredientName: ing?.name ?? 'Ingredient',
+      sku: ing?.sku ?? null,
+      unit: ing?.unit ?? '',
+      movementType: mv.movementType,
+      quantityDelta: mv.quantityDelta,
+      balanceAfter: mv.balanceAfter,
+      notes: mv.notes,
+      // No performer means the system recorded it (for example an order deduction).
+      actor: mv.performedBy ? (actorNameById.get(mv.performedBy) ?? 'Staff member') : 'System',
+    };
+  });
+
+  return {
+    csv: buildStockMovementsCsv(rows),
+    filename: inventoryCsvFilename('movements', { range, exportedAt }),
+  };
 }

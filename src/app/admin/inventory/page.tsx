@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, History, Package, Plus, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, Download, History, Package, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -90,6 +90,11 @@ export default function AdminInventoryPage() {
 
   const [submitting, setSubmitting] = useState(false);
 
+  // CSV export (#28): movement dates are optional; empty means the full history.
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [exporting, setExporting] = useState(false);
+
   const loadData = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/inventory', { cache: 'no-store' });
@@ -109,6 +114,40 @@ export default function AdminInventoryPage() {
     const t = setTimeout(() => void loadData(), 0);
     return () => clearTimeout(t);
   }, [loadData]);
+
+  const handleExport = async (type: 'stock' | 'movements') => {
+    const params = new URLSearchParams({ type });
+    if (type === 'movements' && (exportFrom || exportTo)) {
+      params.set('from', exportFrom);
+      params.set('to', exportTo);
+    }
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/admin/inventory/export?${params.toString()}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        toast({ title: json.error || 'Export failed', kind: 'error' });
+        return;
+      }
+      const filename =
+        /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] ||
+        `dineos-${type}.csv`;
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: 'Export failed', kind: 'error' });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleCreateIngredient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -273,6 +312,50 @@ export default function AdminInventoryPage() {
           );
         })}
       </div>
+
+      {(tab === 'STOCK' || tab === 'HISTORY') && (
+        <div className="flex flex-wrap items-end gap-2">
+          {tab === 'HISTORY' && (
+            <>
+              <label className="flex flex-col gap-1 text-xs text-[#525252]">
+                From
+                <input
+                  type="date"
+                  value={exportFrom}
+                  max={exportTo || undefined}
+                  onChange={(e) => setExportFrom(e.target.value)}
+                  className="rounded-md border border-[#171717]/15 px-2 py-1.5 text-xs text-[#171717]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-[#525252]">
+                To
+                <input
+                  type="date"
+                  value={exportTo}
+                  min={exportFrom || undefined}
+                  onChange={(e) => setExportTo(e.target.value)}
+                  className="rounded-md border border-[#171717]/15 px-2 py-1.5 text-xs text-[#171717]"
+                />
+              </label>
+            </>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            loading={exporting}
+            disabled={tab === 'HISTORY' && Boolean(exportFrom) !== Boolean(exportTo)}
+            onClick={() => void handleExport(tab === 'STOCK' ? 'stock' : 'movements')}
+          >
+            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {tab === 'STOCK' ? 'Export stock CSV' : 'Export movements CSV'}
+          </Button>
+          {tab === 'HISTORY' && (
+            <p className="text-xs text-[#737373]">
+              Leave both dates empty to export the full history.
+            </p>
+          )}
+        </div>
+      )}
 
       {tab === 'STOCK' && (
         ingredients.length === 0 ? (
