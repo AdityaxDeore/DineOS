@@ -468,14 +468,14 @@ export async function exportInventoryCsv(
     const profiles = unwrapList(
       await db
         .from('profiles')
-        .select('id, full_name, email')
+        .select('id, full_name')
         .in('id', actorIds)
-        .returns<Array<Pick<DbProfileRow, 'id' | 'full_name' | 'email'>>>(),
+        .returns<Array<Pick<DbProfileRow, 'id' | 'full_name'>>>(),
       'exportMovementActors'
     );
     for (const profile of profiles) {
-      const label = profile.full_name?.trim() || profile.email?.trim();
-      if (label) actorNameById.set(profile.id, label);
+      // Fall back to the user ID, never the profile email.
+      actorNameById.set(profile.id, profile.full_name?.trim() || profile.id);
     }
   }
 

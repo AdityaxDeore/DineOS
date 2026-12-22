@@ -254,7 +254,8 @@ export default function AdminInventoryPage() {
       link.href = url;
       link.download = filename;
       link.click();
-      URL.revokeObjectURL(url);
+      // Delay revoking so the browser has started the download first.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast({ title: 'CSV export downloaded', kind: 'success' });
     } catch {
       toast({ title: 'Export failed', kind: 'error' });
