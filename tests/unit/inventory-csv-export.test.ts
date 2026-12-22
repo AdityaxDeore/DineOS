@@ -188,6 +188,20 @@ describe('exportInventoryCsv tenant scoping', () => {
     expect(csv).not.toContain('Other Tenant Rice');
   });
 
+  it('labels an actor without a full name by user ID, never by email', async () => {
+    tables.profiles = [{ id: 'user-1', full_name: null, email: 'asha@example.com' }];
+    const { csv } = await exportInventoryCsv('rest-1', 'movements');
+    expect(csv).toContain(',user-1\r\n');
+    expect(csv).not.toContain('asha@example.com');
+  });
+
+  it('labels an actor with a blank full name by user ID', async () => {
+    tables.profiles = [{ id: 'user-1', full_name: '   ', email: 'asha@example.com' }];
+    const { csv } = await exportInventoryCsv('rest-1', 'movements');
+    expect(csv).toContain(',user-1\r\n');
+    expect(csv).not.toContain('asha@example.com');
+  });
+
   it('filters movements by inclusive date range', async () => {
     const { csv, filename, rowCount } = await exportInventoryCsv('rest-1', 'movements', {
       from: '2026-12-20',
