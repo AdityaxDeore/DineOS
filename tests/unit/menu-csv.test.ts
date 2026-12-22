@@ -37,11 +37,15 @@ const row = (cells: Partial<Record<(typeof MENU_CSV_COLUMNS)[number], string>>) 
   MENU_CSV_COLUMNS.map((c) => cells[c] ?? '').join(',');
 
 describe('template and export', () => {
-  it('template has the documented header and example rows that preview as creates', () => {
+  it('template is header-only so no example dish can be imported by accident', () => {
     const template = buildMenuCsvTemplate();
-    expect(template.split('\r\n')[0]).toBe(header);
+    expect(template).toBe(`${header}\r\n`);
+    expect(template).not.toContain('Paneer Tikka');
+    // Uploading the untouched template writes nothing: it previews as
+    // the existing header-but-no-rows error, never as creates.
     const preview = previewMenuCsvImport(template, categories, []);
-    expect(preview.summary).toEqual({ create: 2, update: 0, skip: 0, error: 0, total: 2 });
+    expect(preview.summary).toEqual({ create: 0, update: 0, skip: 0, error: 1, total: 1 });
+    expect(preview.rows[0].errors).toEqual(['The file has a header but no dish rows.']);
   });
 
   it('export includes stable item_id, category name and plain 2dp rupees', () => {

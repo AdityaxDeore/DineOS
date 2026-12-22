@@ -101,15 +101,14 @@ function csvCell(value: string | number | null | undefined): string {
 const csvRow = (cells: Array<string | number | null | undefined>) =>
   cells.map(csvCell).join(',');
 
-/** Downloadable template: header plus two example rows (blank item_id = new). */
+/**
+ * Downloadable template: header only, no example rows — a sample dish
+ * could be imported as a real menu item (or fail validation for a
+ * restaurant without that category). Column docs live in the panel
+ * help text and the header comment at the top of this file.
+ */
 export function buildMenuCsvTemplate(): string {
-  return (
-    [
-      csvRow([...MENU_CSV_COLUMNS]),
-      csvRow(['', 'Starters', 'Paneer Tikka', 'Char-grilled cottage cheese', '249.00', 'VEG', 20, '', 'true', 'true', 'false']),
-      csvRow(['', 'Mains', 'Butter Chicken', 'Tomato makhani gravy', '349.50', 'NON_VEG', 25, '', 'true', 'false', 'true']),
-    ].join('\r\n') + '\r\n'
-  );
+  return csvRow([...MENU_CSV_COLUMNS]) + '\r\n';
 }
 
 /**

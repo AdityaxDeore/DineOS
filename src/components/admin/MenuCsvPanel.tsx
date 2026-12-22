@@ -139,10 +139,14 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
             Bulk import / export (CSV)
           </h2>
           <p className="text-xs text-[#525252] max-w-xl">
-            Download the template or export the current menu, edit it in a spreadsheet, then upload
-            it back. You will see a row-by-row preview before anything changes. Rows with an{' '}
-            <code>item_id</code> update that dish; rows without one create a new dish and never
-            overwrite an existing name.
+            Download the template (header only) or export the current menu, edit it in a
+            spreadsheet, then upload it back. You will see a row-by-row preview before anything
+            changes. Rows with an <code>item_id</code> update that dish; rows without one create a
+            new dish and never overwrite an existing name. Columns: <code>category</code> must
+            match an existing category, <code>name</code> and <code>price_inr</code> (rupees, up
+            to 2 decimals) are required; <code>dietary_type</code> is VEG / NON_VEG / EGG / VEGAN,
+            <code>prep_time_minutes</code> 0-240, and <code>is_available</code> /{' '}
+            <code>is_popular</code> / <code>is_recommended</code> take true/false.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -164,7 +168,12 @@ export function MenuCsvPanel({ onImported }: { onImported: () => void | Promise<
           accept=".csv,text/csv"
           aria-label="Upload menu CSV file"
           className="hidden"
-          onChange={(e) => void onFile(e.target.files?.[0])}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            // Reset so picking the same file again still fires onChange.
+            e.target.value = '';
+            void onFile(file);
+          }}
         />
         <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => fileInputRef.current?.click()}>
           <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
