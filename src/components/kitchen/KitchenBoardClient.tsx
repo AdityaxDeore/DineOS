@@ -154,28 +154,34 @@ export function KitchenBoardClient({
     onChange: loadOrders,
   });
 
-  const handleTransition = async (orderId: string, nextStatus: OrderStatus) => {
-    setBusyId(orderId);
-    try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast({ title: json.error || 'Could not update order', kind: 'error' });
-        return;
+  // Stabilised so the keyboard listener below can depend on it (and on
+  // loadOrders, which closes over soundEnabled/view) instead of risking
+  // a stale closure. toast is already a stable useCallback.
+  const handleTransition = useCallback(
+    async (orderId: string, nextStatus: OrderStatus) => {
+      setBusyId(orderId);
+      try {
+        const res = await fetch(`/api/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          toast({ title: json.error || 'Could not update order', kind: 'error' });
+          return;
+        }
+        toast({
+          title: `Order #${json.order.orderNumber} → ${nextStatus}`,
+          kind: 'success',
+        });
+        await loadOrders();
+      } finally {
+        setBusyId(null);
       }
-      toast({
-        title: `Order #${json.order.orderNumber} → ${nextStatus}`,
-        kind: 'success',
-      });
-      await loadOrders();
-    } finally {
-      setBusyId(null);
-    }
-  };
+    },
+    [loadOrders, toast]
+  );
 
   const filteredTickets = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -293,10 +299,7 @@ export function KitchenBoardClient({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-    // handleTransition/loadOrders are stable enough for this listener;
-    // the values that change its behaviour are listed explicitly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busyId, filteredTickets, focusedTicketId, showShortcuts, view]);
+  }, [busyId, filteredTickets, focusedTicketId, handleTransition, loadOrders, showShortcuts, view]);
 
   return (
     <div className="space-y-5">
